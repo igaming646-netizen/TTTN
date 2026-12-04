@@ -98,10 +98,24 @@ router.put('/:id', requireAdmin, (req, res, next) => {
   res.json(db.prepare('SELECT * FROM products WHERE id = ?').get(cur.id));
 });
 
-// Xóa mềm để không làm hỏng lịch sử đơn hàng
+// Xóa hẳn nếu sản phẩm chưa từng xuất hiện trong đơn hàng nào; nếu đã có
+// lịch sử đơn hàng thì chỉ ẩn để không làm sai lệch dữ liệu đã bán.
 router.delete('/:id', requireAdmin, (req, res, next) => {
-  const info = db.prepare('UPDATE products SET is_active = 0 WHERE id = ?').run(req.params.id);
-  info.changes ? res.status(204).end() : next(httpError(404, 'Không tìm thấy sản phẩm'));
+  const p = db.prepare('SELECT id FROM products WHERE id = ?').get(req.params.id);
+  if (!p) return next(httpError(404, 'Không tìm thấy sản phẩm'));
+
+  const usedInOrder = db.prepare('SELECT 1 FROM order_items WHERE product_id = ? LIMIT 1').get(p.id);
+  if (usedInOrder) {
+    db.prepare('UPDATE products SET is_active = 0 WHERE id = ?').run(p.id);
+    return res.json({
+      deleted: false,
+      hidden: true,
+      message: 'Sản phẩm đã từng được đặt hàng nên không thể xóa hẳn — đã chuyển sang "Đã ẩn" để giữ nguyên lịch sử đơn hàng.',
+    });
+  }
+
+  db.prepare('DELETE FROM products WHERE id = ?').run(p.id);
+  res.status(204).end();
 });
 
 module.exports = router;

@@ -1,9 +1,11 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { api } from './api';
 
 const load = (k, d) => {
   try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; }
 };
+
+const cartKey = (user) => `cart:${user?.id ?? 'guest'}`;
 
 const AuthCtx = createContext();
 const CartCtx = createContext();
@@ -12,9 +14,23 @@ export const useCart = () => useContext(CartCtx);
 
 export function Providers({ children }) {
   const [user, setUser] = useState(() => load('user', null));
-  const [items, setItems] = useState(() => load('cart', []));
+  const [items, setItems] = useState(() => load(cartKey(load('user', null)), []));
+  const prevKey = useRef(cartKey(user));
+  const skipSave = useRef(false);
 
-  useEffect(() => localStorage.setItem('cart', JSON.stringify(items)), [items]);
+  useEffect(() => {
+    const key = cartKey(user);
+    if (key !== prevKey.current) {
+      prevKey.current = key;
+      skipSave.current = true;
+      setItems(load(key, []));
+    }
+  }, [user]);
+
+  useEffect(() => {
+    if (skipSave.current) { skipSave.current = false; return; }
+    localStorage.setItem(cartKey(user), JSON.stringify(items));
+  }, [items, user]);
 
   const logout = () => {
     localStorage.removeItem('token');
@@ -33,7 +49,6 @@ export function Providers({ children }) {
     setUser(u);
   };
 
-  // Giá trong giỏ chỉ để hiển thị; server luôn tính lại giá khi đặt hàng
   const add = (p, qty = 1) =>
     setItems((cur) => {
       const ex = cur.find((i) => i.id === p.id);

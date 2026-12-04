@@ -161,9 +161,19 @@ function Products() {
     } catch (err) { setMsg(err.message); }
   };
 
-  const toggle = async (p) => {
+    const toggle = async (p) => {
     try { await api(`/products/${p.id}`, { method: 'PUT', body: { is_active: !p.is_active } }); reload(); }
     catch (err) { setMsg(err.message); }
+  };
+
+  const del = async (p) => {
+    if (!window.confirm(`Xóa hẳn sản phẩm "${p.name}"? Không thể hoàn tác.`)) return;
+    setMsg('');
+    try {
+      const result = await api(`/products/${p.id}`, { method: 'DELETE' });
+      if (result?.hidden) setMsg(result.message);
+      reload();
+    } catch (err) { setMsg(err.message); }
   };
 
   if (error) return <p className="err">{error}</p>;
@@ -213,6 +223,7 @@ function Products() {
                   <td className="actions">
                     <button className="link" onClick={() => edit(p)}>Sửa</button>
                     <button className="link" onClick={() => toggle(p)}>{p.is_active ? 'Ẩn' : 'Hiện'}</button>
+                    <button className="link" onClick={() => del(p)}>Xóa</button>
                   </td>
                 </tr>
               ))}

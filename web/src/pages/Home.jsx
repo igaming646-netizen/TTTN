@@ -37,8 +37,8 @@ export default function Home() {
   return (
     <>
       <div className="hero">
-        <h1>Thực phẩm tươi, giao tận nhà</h1>
-        <p>Rau củ, thịt cá, đồ uống và nhu yếu phẩm mỗi ngày.</p>
+        <h1>Mỗi xã một sản phẩm</h1>
+        <p>Khám phá những sản phẩm độc đáo từ khắp nơi</p>
       </div>
       <div className="chips">
         <button className={!category ? 'on' : ''} onClick={() => set({ category: '' })}>Tất cả</button>
