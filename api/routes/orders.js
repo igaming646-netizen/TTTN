@@ -1,6 +1,7 @@
 const router = require('express').Router();
 const db = require('../db');
 const { requireAuth, requireAdmin, optionalAuth } = require('../middleware/auth');
+const { orderLimiter } = require('../middleware/rateLimit');
 const { httpError } = require('../utils');
 
 const PHONE_RE = /^(0|\+84)\d{9,10}$/;
@@ -14,10 +15,11 @@ const TRANSITIONS = {
 const withItems = (order) =>
   order && { ...order, items: db.prepare('SELECT * FROM order_items WHERE order_id = ?').all(order.id) };
 
-// Tạo đơn: giá lấy từ DB (không tin client), trừ kho nguyên tử, lỗi thì rollback toàn bộ
-const createOrder = db.transaction((userId, { customer_name, phone, address }, items) => {
+const createOrder = db.transaction((userId, { customer_name, phone, address }, items, idempotencyKey) => {
   const dec = db.prepare('UPDATE products SET stock = stock - ? WHERE id = ? AND stock >= ?');
   const getP = db.prepare('SELECT id, name, price, sale_price, stock FROM products WHERE id = ? AND is_active = 1');
+  const logStock = db.prepare(
+    'INSERT INTO stock_logs (product_id, change, reason, order_id) VALUES (?, ?, ?, ?)');
 
   const lines = items.map(({ product_id, qty }) => {
     const p = getP.get(product_id);
@@ -33,7 +35,13 @@ const createOrder = db.transaction((userId, { customer_name, phone, address }, i
     .run(userId, customer_name, phone, address, total);
   const insItem = db.prepare(
     'INSERT INTO order_items (order_id, product_id, name, qty, unit_price) VALUES (?, ?, ?, ?, ?)');
-  lines.forEach((l) => insItem.run(id, l.product_id, l.name, l.qty, l.unit_price));
+  lines.forEach((l) => {
+    insItem.run(id, l.product_id, l.name, l.qty, l.unit_price);
+    logStock.run(l.product_id, -l.qty, 'dat_hang', id);
+  });
+  if (idempotencyKey) {
+    db.prepare('INSERT INTO idempotency_keys (key, order_id) VALUES (?, ?)').run(idempotencyKey, id);
+  }
   return id;
 });
 
@@ -42,20 +50,32 @@ const changeStatus = db.transaction((id, next) => {
   if (!o) throw httpError(404, 'Không tìm thấy đơn hàng');
   if (!TRANSITIONS[o.status].includes(next))
     throw httpError(400, `Không thể chuyển từ "${o.status}" sang "${next}"`);
-  if (next === 'huy') // hoàn kho
+  if (next === 'huy') {
+    const logStock = db.prepare(
+      'INSERT INTO stock_logs (product_id, change, reason, order_id) VALUES (?, ?, ?, ?)');
     db.prepare('SELECT product_id, qty FROM order_items WHERE order_id = ?').all(id)
-      .forEach((i) => db.prepare('UPDATE products SET stock = stock + ? WHERE id = ?').run(i.qty, i.product_id));
+      .forEach((i) => {
+        db.prepare('UPDATE products SET stock = stock + ? WHERE id = ?').run(i.qty, i.product_id);
+        logStock.run(i.product_id, i.qty, 'huy_don', id);
+      });
+  }
   db.prepare('UPDATE orders SET status = ? WHERE id = ?').run(next, id);
 });
 
-router.post('/', optionalAuth, (req, res, next) => {
+router.post('/', orderLimiter, optionalAuth, (req, res, next) => {
   const { customer_name, phone, address, items } = req.body;
   if (!customer_name?.trim() || !address?.trim() || !PHONE_RE.test(phone || ''))
     return next(httpError(400, 'Thiếu tên, địa chỉ hoặc số điện thoại không hợp lệ'));
   if (!Array.isArray(items) || !items.length)
     return next(httpError(400, 'Giỏ hàng trống'));
 
-  const merged = new Map(); // gộp các dòng trùng sản phẩm
+  const idempotencyKey = req.headers['idempotency-key'] || null;
+  if (idempotencyKey) {
+    const seen = db.prepare('SELECT order_id FROM idempotency_keys WHERE key = ?').get(idempotencyKey);
+    if (seen) return res.status(200).json(withItems(db.prepare('SELECT * FROM orders WHERE id = ?').get(seen.order_id)));
+  }
+
+  const merged = new Map();
   for (const it of items) {
     const pid = Number(it.product_id), qty = Number(it.qty);
     if (!Number.isInteger(pid) || !Number.isInteger(qty) || qty < 1 || qty > 999)
@@ -64,9 +84,15 @@ router.post('/', optionalAuth, (req, res, next) => {
   }
   try {
     const id = createOrder(req.user?.id ?? null, { customer_name, phone, address },
-      [...merged].map(([product_id, qty]) => ({ product_id, qty })));
+      [...merged].map(([product_id, qty]) => ({ product_id, qty })), idempotencyKey);
     res.status(201).json(withItems(db.prepare('SELECT * FROM orders WHERE id = ?').get(id)));
-  } catch (e) { next(e); }
+  } catch (e) {
+    if (e.code === 'SQLITE_CONSTRAINT_PRIMARYKEY' && idempotencyKey) {
+      const seen = db.prepare('SELECT order_id FROM idempotency_keys WHERE key = ?').get(idempotencyKey);
+      if (seen) return res.status(200).json(withItems(db.prepare('SELECT * FROM orders WHERE id = ?').get(seen.order_id)));
+    }
+    next(e);
+  }
 });
 
 router.get('/mine', requireAuth, (req, res) => {

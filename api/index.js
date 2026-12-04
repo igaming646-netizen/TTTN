@@ -2,8 +2,18 @@ const express = require('express');
 const cors = require('cors');
 require('./db');
 
+// Nhận xét mục 3.5: CORS đang mở cho mọi nguồn → giới hạn theo origin của
+// giao diện (mặc định cổng dev Vite 5173), cấu hình qua biến môi trường
+// CORS_ORIGIN khi triển khai thật.
+const ALLOWED_ORIGINS = (process.env.CORS_ORIGIN || 'http://localhost:5173').split(',');
+
 const app = express();
-app.use(cors());
+app.use(cors({
+  origin(origin, cb) {
+    if (!origin || ALLOWED_ORIGINS.includes(origin)) return cb(null, true);
+    cb(Object.assign(new Error('CORS: nguồn không được phép'), { status: 403 }));
+  },
+}));
 app.use(express.json());
 
 app.use('/api/auth', require('./routes/auth'));

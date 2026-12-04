@@ -58,11 +58,25 @@ CREATE TABLE IF NOT EXISTS order_items (
 );
 CREATE INDEX IF NOT EXISTS idx_products_category ON products(category_id);
 CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id);
+
+-- Chống tạo đơn trùng khi client gửi lại cùng yêu cầu (mục 3.4 nhận xét - T18)
+CREATE TABLE IF NOT EXISTS idempotency_keys (
+  key TEXT PRIMARY KEY,
+  order_id INTEGER NOT NULL REFERENCES orders(id),
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- Nhật ký biến động kho (mục 3.3 nhận xét)
+CREATE TABLE IF NOT EXISTS stock_logs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  product_id INTEGER NOT NULL REFERENCES products(id),
+  change INTEGER NOT NULL,
+  reason TEXT NOT NULL,
+  order_id INTEGER REFERENCES orders(id),
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
 `);
 
-// Migration CSDL cũ (mục 2.4 báo cáo): thêm 4 cột OCOP nếu CSDL đã tồn tại
-// trước khi thiết kế này được áp dụng. Không đổi tên/xóa cột cũ, không đổi
-// cấu trúc các bảng khác.
 const cols = db.prepare('PRAGMA table_info(products)').all().map((c) => c.name);
 if (!cols.includes('origin')) db.exec("ALTER TABLE products ADD COLUMN origin TEXT DEFAULT ''");
 if (!cols.includes('producer')) db.exec("ALTER TABLE products ADD COLUMN producer TEXT DEFAULT ''");

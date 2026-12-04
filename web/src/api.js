@@ -1,10 +1,14 @@
 export const money = (n) => `${Number(n).toLocaleString('vi-VN')}₫`;
 
-export async function api(path, { method = 'GET', body } = {}) {
+export async function api(path, { method = 'GET', body, headers = {} } = {}) {
   const token = localStorage.getItem('token');
   const res = await fetch(`/api${path}`, {
     method,
-    headers: { 'Content-Type': 'application/json', ...(token && { Authorization: `Bearer ${token}` }) },
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token && { Authorization: `Bearer ${token}` }),
+      ...headers,
+    },
     body: body && JSON.stringify(body),
   });
   if (res.status === 204) return null;

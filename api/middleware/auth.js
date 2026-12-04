@@ -1,6 +1,9 @@
 const jwt = require('jsonwebtoken');
 const { httpError } = require('../utils');
 
+if (!process.env.JWT_SECRET && process.env.NODE_ENV === 'production') {
+  throw new Error('Thiếu biến môi trường JWT_SECRET khi chạy ở production. Đặt JWT_SECRET trước khi khởi động.');
+}
 const SECRET = process.env.JWT_SECRET || 'dev-secret-change-me';
 
 const sign = (user) =>
@@ -16,11 +19,16 @@ const requireAuth = (req, _res, next) => {
   }
 };
 
-// Gắn req.user nếu có token hợp lệ, không có thì bỏ qua (cho phép khách vãng lai đặt hàng)
 const optionalAuth = (req, _res, next) => {
-  const token = (req.headers.authorization || '').replace('Bearer ', '');
-  try { req.user = jwt.verify(token, SECRET); } catch { /* guest */ }
-  next();
+  const header = req.headers.authorization;
+  if (!header) return next();
+  const token = header.replace('Bearer ', '');
+  try {
+    req.user = jwt.verify(token, SECRET);
+    next();
+  } catch {
+    next(httpError(401, 'Token không hợp lệ hoặc đã hết hạn'));
+  }
 };
 
 const requireAdmin = [

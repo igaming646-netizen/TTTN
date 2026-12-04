@@ -2,7 +2,10 @@ const router = require('express').Router();
 const bcrypt = require('bcryptjs');
 const db = require('../db');
 const { sign } = require('../middleware/auth');
+const { authLimiter } = require('../middleware/rateLimit');
 const { httpError } = require('../utils');
+
+router.use(authLimiter);
 
 router.post('/register', (req, res, next) => {
   const { name, email, password } = req.body;

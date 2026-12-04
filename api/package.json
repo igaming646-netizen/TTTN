@@ -4,13 +4,16 @@
   "main": "index.js",
   "scripts": {
     "start": "node index.js",
-    "seed": "node seed.js"
+    "seed": "node seed.js",
+    "backup": "node backup.js",
+    "restore": "node restore.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
     "better-sqlite3": "^11.5.0",
     "cors": "^2.8.5",
     "express": "^4.21.0",
+    "express-rate-limit": "^8.7.5",
     "jsonwebtoken": "^9.0.2"
   },
   "allowScripts": {

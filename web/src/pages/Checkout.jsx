@@ -10,17 +10,20 @@ export default function Checkout() {
   const [f, setF] = useState({ customer_name: user?.name || '', phone: '', address: '' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [idempotencyKey] = useState(() => crypto.randomUUID());
 
   if (!items.length) return <Navigate to="/cart" replace />;
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
 
   const submit = async (e) => {
     e.preventDefault();
+    if (busy) return;
     setBusy(true);
     setError('');
     try {
       const order = await api('/orders', {
         method: 'POST',
+        headers: { 'Idempotency-Key': idempotencyKey },
         body: { ...f, items: items.map((i) => ({ product_id: i.id, qty: i.qty })) },
       });
       clear();
