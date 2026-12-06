@@ -38,9 +38,9 @@ export default function Checkout() {
   return (
     <form className="form" onSubmit={submit}>
       <h2>Thông tin giao hàng</h2>
-      <label>Họ tên<input required value={f.customer_name} onChange={set('customer_name')} /></label>
-      <label>Số điện thoại<input required inputMode="tel" value={f.phone} onChange={set('phone')} placeholder="0901234567" /></label>
-      <label>Địa chỉ<textarea required rows={3} value={f.address} onChange={set('address')} /></label>
+      <label>Họ tên<input required autoComplete="name" placeholder="Tên người nhận hàng" value={f.customer_name} onChange={set('customer_name')} /></label>
+      <label>Số điện thoại<input required type="tel" autoComplete="tel" inputMode="tel" value={f.phone} onChange={set('phone')} placeholder="Ví dụ: 0901234567" /></label>
+      <label>Địa chỉ<textarea required rows={3} autoComplete="street-address" placeholder="Số nhà, đường, phường/xã, quận/huyện, tỉnh/thành phố" value={f.address} onChange={set('address')} /></label>
       <p className="muted">Thanh toán khi nhận hàng (COD). Tạm tính: <b>{money(total)}</b></p>
       {error && <p className="err">{error}</p>}
       <button className="btn" disabled={busy}>{busy ? 'Đang xử lý...' : 'Xác nhận đặt hàng'}</button>

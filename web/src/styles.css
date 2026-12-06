@@ -349,3 +349,112 @@ label input, label select, label textarea { width: 100%; }
 @media (hover: none) {
   .card:hover, .hero-link:hover, .btn:hover { transform: none; }
 }
+
+/* OCOP product editor */
+.product-editor { width: min(100%, 820px); padding: clamp(20px, 3vw, 32px); gap: 0; }
+.editor-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; padding-bottom:22px; }
+.editor-heading h3 { margin:6px 0; font-size:1.35rem; }
+.editor-heading p,.editor-section-title small { display:block; margin:0; color:var(--muted); font-size:.86rem; line-height:1.55; }
+.eyebrow { color:var(--brand); font-size:.68rem; font-weight:800; letter-spacing:.12em; }
+.editor-section { display:flex; flex-direction:column; gap:15px; padding:22px 0; border-top:1px solid var(--line); }
+.editor-section-title { display:flex; align-items:center; gap:12px; margin-bottom:2px; }
+.editor-section-title>b { display:grid; place-items:center; width:34px; height:34px; flex:none; border-radius:10px; background:var(--brand-soft); color:var(--brand); font-size:.8rem; }
+.editor-section-title strong { display:block; margin-bottom:3px; font-size:.98rem; }
+.product-editor label { color:var(--ink); }
+.product-editor textarea { min-height:90px; line-height:1.55; }
+.image-preview { display:flex; align-items:center; gap:12px; padding:10px; border:1px solid var(--line); border-radius:12px; color:var(--muted); font-size:.8rem; }
+.image-preview img { width:76px; height:76px; object-fit:cover; border-radius:8px; }
+.editor-actions { display:flex; align-items:center; gap:16px; padding-top:20px; border-top:1px solid var(--line); }
+@media(max-width:600px) { .product-editor { padding:18px 14px; } .editor-heading { gap:8px; } .editor-heading p { max-width:30ch; } .editor-section { padding:18px 0; } .editor-actions { position:sticky; bottom:0; z-index:2; margin:0 -14px -18px; padding:14px; background:var(--surface); box-shadow:0 -8px 20px rgba(20,50,30,.07); } .editor-actions .btn { flex:1; } }
+
+/* Subtle interaction feedback */
+button, .btn, .link, .cart, .chips button, .tabs button, .pager button {
+  -webkit-tap-highlight-color: transparent;
+}
+button:not(:disabled), .btn:not(:disabled) {
+  transition: color .16s ease, background-color .16s ease, border-color .16s ease,
+    box-shadow .16s ease, transform .16s ease;
+}
+button:not(:disabled):active, .btn:not(:disabled):active {
+  transform: scale(.97);
+  box-shadow: none;
+}
+
+input::placeholder, textarea::placeholder {
+  color: #98a59d;
+  opacity: 1;
+}
+input:focus-visible, select:focus-visible, textarea:focus-visible {
+  border-color: var(--brand);
+  outline: 0;
+  box-shadow: 0 0 0 3px rgba(23, 107, 75, .11);
+}
+input:disabled, select:disabled, textarea:disabled {
+  cursor: not-allowed;
+  background: #f3f6f3;
+  color: var(--muted);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .card:hover { transform: translateY(-3px); }
+  .card:hover .thumb { transform: scale(1.025); }
+  .btn:not(:disabled):hover { transform: translateY(-1px); }
+  .cart:hover { border-color: #b7d5c1; background: #d9ecdf; }
+}
+
+/* Small confirmation after adding an item to the cart */
+.toast {
+  position: fixed;
+  right: 22px;
+  bottom: 22px;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: min(420px, calc(100vw - 32px));
+  padding: 13px 14px;
+  border: 1px solid #cfe4d5;
+  border-radius: 12px;
+  background: #fff;
+  color: var(--ink);
+  box-shadow: 0 10px 30px rgba(24, 48, 35, .14);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(10px);
+  transition: opacity .2s ease, transform .2s ease;
+}
+.toast.is-visible {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0);
+}
+.toast-mark {
+  display: grid;
+  place-items: center;
+  flex: 0 0 25px;
+  width: 25px;
+  height: 25px;
+  border-radius: 50%;
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-weight: 800;
+}
+.toast > span:nth-child(2) { flex: 1; font-size: .9rem; line-height: 1.4; }
+.toast button {
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 1.25rem;
+}
+.toast button:hover { background: var(--surface-soft); color: var(--ink); }
+
+@media (max-width: 600px) {
+  .toast { right: 16px; bottom: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .toast { transition: none; }
+}

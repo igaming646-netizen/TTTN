@@ -28,9 +28,9 @@ export default function Login() {
   return (
     <form className="form" onSubmit={submit}>
       <h2>{mode === 'login' ? 'Đăng nhập' : 'Đăng ký'}</h2>
-      {mode === 'register' && <label>Họ tên<input required value={f.name} onChange={set('name')} /></label>}
-      <label>Email<input required type="email" value={f.email} onChange={set('email')} /></label>
-      <label>Mật khẩu<input required type="password" minLength={6} value={f.password} onChange={set('password')} /></label>
+      {mode === 'register' && <label>Họ tên<input required autoComplete="name" placeholder="Nhập họ và tên của bạn" value={f.name} onChange={set('name')} /></label>}
+      <label>Email<input required type="email" autoComplete="email" inputMode="email" placeholder="vidu@email.com" value={f.email} onChange={set('email')} /></label>
+      <label>Mật khẩu<input required type="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} minLength={6} placeholder={mode === 'login' ? 'Nhập mật khẩu của bạn' : 'Ít nhất 6 ký tự'} value={f.password} onChange={set('password')} /></label>
       {error && <p className="err">{error}</p>}
       <button className="btn" disabled={busy}>{mode === 'login' ? 'Đăng nhập' : 'Tạo tài khoản'}</button>
       <button type="button" className="link" onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setError(''); }}>

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { money } from './api';
 import { useAuth, useCart } from './store';
@@ -8,7 +8,12 @@ export const NEXT = { moi: ['dang_giao', 'huy'], dang_giao: ['hoan_thanh', 'huy'
 
 export function Layout() {
   const { user, logout } = useAuth();
-  const { count } = useCart();
+  const { count, notice, dismissNotice } = useCart();
+  useEffect(() => {
+    if (!notice) return undefined;
+    const timer = window.setTimeout(dismissNotice, 2600);
+    return () => window.clearTimeout(timer);
+  }, [notice, dismissNotice]);
   const nav = useNavigate();
   const [q, setQ] = useState('');
   const search = (e) => {
@@ -40,6 +45,11 @@ export function Layout() {
         </div>
       </header>
       <main className="container"><Outlet /></main>
+      <div className={`toast${notice ? ' is-visible' : ''}`} role="status" aria-live="polite">
+        <span className="toast-mark" aria-hidden="true">✓</span>
+        <span>{notice}</span>
+        <button type="button" aria-label="Đóng thông báo" onClick={dismissNotice}>×</button>
+      </div>
       <footer className="site-footer">
         <div className="container footer-inner">
           <strong>OCOP STORE</strong>

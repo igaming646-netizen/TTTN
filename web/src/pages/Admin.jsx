@@ -130,7 +130,7 @@ function Categories() {
   );
 }
 
-const EMPTY = { name: '', category_id: '', price: '', sale_price: '', unit: 'cái', stock: '0', brand: '', image: '', is_active: true };
+const EMPTY = { name: '', category_id: '', description: '', price: '', sale_price: '', unit: 'hộp', stock: '0', brand: '', image: '', origin: '', producer: '', ocop_stars: '0', story: '', is_active: true };
 
 function Products() {
   const { data, error, reload } = useApi('/products?all=1&limit=100&sort=name');
@@ -140,6 +140,8 @@ function Products() {
 
   const edit = (p) => setForm({
     ...p, category_id: p.category_id ?? '', sale_price: p.sale_price ?? '',
+    description: p.description ?? '', origin: p.origin ?? '', producer: p.producer ?? '',
+    story: p.story ?? '', ocop_stars: String(p.ocop_stars ?? 0),
     price: String(p.price), stock: String(p.stock), is_active: !!p.is_active,
   });
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
@@ -148,11 +150,13 @@ function Products() {
     e.preventDefault();
     setMsg('');
     const body = {
-      name: form.name.trim(),
+      name: form.name.trim(), description: form.description.trim(),
       category_id: form.category_id ? Number(form.category_id) : null,
       price: Number(form.price),
       sale_price: form.sale_price === '' ? null : Number(form.sale_price),
-      unit: form.unit, stock: Number(form.stock), brand: form.brand, image: form.image, is_active: form.is_active,
+      unit: form.unit.trim(), stock: Number(form.stock), brand: form.brand.trim(), image: form.image.trim(),
+      origin: form.origin.trim(), producer: form.producer.trim(), ocop_stars: Number(form.ocop_stars),
+      story: form.story.trim(), is_active: form.is_active,
     };
     try {
       await api(form.id ? `/products/${form.id}` : '/products', { method: form.id ? 'PUT' : 'POST', body });
@@ -181,30 +185,57 @@ function Products() {
     <>
       <button className="btn" onClick={() => { setMsg(''); setForm(EMPTY); }}>Thêm sản phẩm</button>
       {form && (
-        <form className="form admin-form" onSubmit={save}>
-          <label>Tên<input required value={form.name} onChange={set('name')} /></label>
-          <label>Danh mục
-            <select value={form.category_id} onChange={set('category_id')}>
-              <option value="">— Không —</option>
-              {cats?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select>
-          </label>
-          <div className="two">
-            <label>Giá<input required type="number" min="0" value={form.price} onChange={set('price')} /></label>
-            <label>Giá KM<input type="number" min="0" value={form.sale_price} onChange={set('sale_price')} /></label>
+        <form className="form admin-form product-editor" onSubmit={save}>
+          <div className="editor-heading">
+            <div><span className="eyebrow">QUẢN LÝ DANH MỤC HÀNG HÓA</span><h3>{form.id ? 'Cập nhật sản phẩm' : 'Thêm sản phẩm mới'}</h3>
+              <p>Nhập thông tin sản phẩm và hồ sơ OCOP để hiển thị đầy đủ trên trang chi tiết.</p></div>
+            <button type="button" className="link" onClick={() => setForm(null)}>Đóng</button>
           </div>
-          <div className="two">
-            <label>Đơn vị<input value={form.unit} onChange={set('unit')} /></label>
-            <label>Tồn kho<input required type="number" min="0" value={form.stock} onChange={set('stock')} /></label>
-          </div>
-          <label>Thương hiệu<input value={form.brand} onChange={set('brand')} /></label>
-          <label>Link ảnh<input value={form.image} onChange={set('image')} /></label>
-          {form.id && <label className="check"><input type="checkbox" checked={form.is_active} onChange={set('is_active')} /> Đang bán</label>}
+          <section className="editor-section">
+            <div className="editor-section-title"><b>01</b><div><strong>Thông tin cơ bản</strong><small>Tên gọi, phân loại và mô tả sản phẩm</small></div></div>
+            <label>Tên sản phẩm *<input required maxLength="180" placeholder="Ví dụ: Mật ong hoa tràm U Minh Hạ" value={form.name} onChange={set('name')} /></label>
+            <label>Danh mục
+              <select value={form.category_id} onChange={set('category_id')}>
+                <option value="">— Chọn danh mục —</option>
+                {cats?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+            </label>
+            <label>Mô tả ngắn<textarea rows="3" placeholder="Giới thiệu đặc điểm nổi bật của sản phẩm..." value={form.description} onChange={set('description')} /></label>
+          </section>
+          <section className="editor-section">
+            <div className="editor-section-title"><b>02</b><div><strong>Giá bán & tồn kho</strong><small>Thông tin phục vụ đặt hàng</small></div></div>
+            <div className="two">
+              <label>Giá niêm yết (₫) *<input required type="number" min="0" step="1" value={form.price} onChange={set('price')} /></label>
+              <label>Giá khuyến mãi (₫)<input type="number" min="0" step="1" value={form.sale_price} onChange={set('sale_price')} /></label>
+            </div>
+            <div className="two">
+              <label>Đơn vị bán<input required placeholder="kg, chai, hộp..." value={form.unit} onChange={set('unit')} /></label>
+              <label>Số lượng tồn kho<input required type="number" min="0" step="1" value={form.stock} onChange={set('stock')} /></label>
+            </div>
+          </section>
+          <section className="editor-section">
+            <div className="editor-section-title"><b>03</b><div><strong>Thông tin OCOP & nguồn gốc</strong><small>Thông tin nhận diện và minh bạch xuất xứ sản phẩm</small></div></div>
+            <div className="two">
+              <label>Thương hiệu<input placeholder="Tên thương hiệu (nếu có)" value={form.brand} onChange={set('brand')} /></label>
+              <label>Xuất xứ / vùng nguyên liệu<input placeholder="Ví dụ: U Minh Hạ, Cà Mau" value={form.origin} onChange={set('origin')} /></label>
+            </div>
+            <label>Chủ thể sản xuất<input placeholder="Tên hộ kinh doanh, cơ sở hoặc hợp tác xã" value={form.producer} onChange={set('producer')} /></label>
+            <label>Hạng sao OCOP
+              <select value={form.ocop_stars} onChange={set('ocop_stars')}>
+                <option value="0">Chưa xác định / Không áp dụng</option>
+                <option value="3">3 sao</option><option value="4">4 sao</option><option value="5">5 sao</option>
+              </select>
+            </label>
+            <label>Câu chuyện sản phẩm<textarea rows="5" placeholder="Nguồn gốc, quy trình sản xuất, giá trị văn hóa và nét đặc trưng của sản phẩm..." value={form.story} onChange={set('story')} /></label>
+          </section>
+          <section className="editor-section">
+            <div className="editor-section-title"><b>04</b><div><strong>Hình ảnh & hiển thị</strong><small>Ảnh đại diện và trạng thái kinh doanh</small></div></div>
+            <label>Đường dẫn ảnh<input type="url" placeholder="https://..." value={form.image} onChange={set('image')} /></label>
+            {form.image && <div className="image-preview"><img src={form.image} alt="Xem trước sản phẩm" onError={(e) => { e.currentTarget.style.display = 'none'; }} /><span>Xem trước ảnh sản phẩm</span></div>}
+            <label className="check"><input type="checkbox" checked={form.is_active} onChange={set('is_active')} /> Đang kinh doanh và hiển thị trên cửa hàng</label>
+          </section>
           {msg && <p className="err">{msg}</p>}
-          <div className="row">
-            <button className="btn">Lưu</button>
-            <button type="button" className="link" onClick={() => setForm(null)}>Hủy</button>
-          </div>
+          <div className="editor-actions"><button className="btn">{form.id ? 'Lưu thay đổi' : 'Tạo sản phẩm'}</button><button type="button" className="link" onClick={() => setForm(null)}>Hủy bỏ</button></div>
         </form>
       )}
       {!form && msg && <p className="err">{msg}</p>}
