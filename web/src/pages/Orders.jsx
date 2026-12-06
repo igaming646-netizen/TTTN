@@ -12,7 +12,7 @@ export default function Orders() {
   if (!orders.length) return <p className="empty">Bạn chưa có đơn hàng nào.</p>;
   return (
     <>
-      <h2>Đơn hàng của tôi</h2>
+      <div className="section-heading"><div><h2>Đơn hàng của tôi</h2><p>Theo dõi trạng thái các đơn hàng gần đây</p></div></div>
       {orders.map((o) => (
         <div key={o.id} className="order">
           <div className="between">

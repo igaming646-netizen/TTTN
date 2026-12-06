@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, Outlet, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { money } from './api';
 import { useAuth, useCart } from './store';
 
@@ -19,27 +19,34 @@ export function Layout() {
     <>
       <header className="header">
         <div className="container bar">
-          <Link to="/" className="logo">OCOP STORE</Link>
-          <form onSubmit={search} className="search">
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm sản phẩm..." />
-            <button>Tìm</button>
+          <Link to="/" className="logo" aria-label="OCOP Store - Trang chủ">OCOP STORE</Link>
+          <form onSubmit={search} className="search" role="search">
+            <input aria-label="Tìm sản phẩm" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Bạn đang tìm đặc sản nào?" />
+            <button type="submit">Tìm kiếm</button>
           </form>
-          <nav className="nav">
-            {user?.role === 'admin' && <Link to="/admin">Quản trị</Link>}
+          <nav className="nav" aria-label="Điều hướng chính">
+            {user?.role === 'admin' && <NavLink to="/admin">Quản trị</NavLink>}
             {user ? (
               <>
-                <Link to="/orders">Đơn hàng</Link>
-                <span className="muted">{user.name}</span>
+                <NavLink to="/orders">Đơn hàng</NavLink>
+                <span className="muted" title={user.name}>{user.name}</span>
                 <button className="link" onClick={logout}>Thoát</button>
               </>
             ) : (
-              <Link to="/login">Đăng nhập</Link>
+              <NavLink to="/login">Đăng nhập</NavLink>
             )}
             <Link to="/cart" className="cart">Giỏ hàng{count > 0 && <b>{count}</b>}</Link>
           </nav>
         </div>
       </header>
       <main className="container"><Outlet /></main>
+      <footer className="site-footer">
+        <div className="container footer-inner">
+          <strong>OCOP STORE</strong>
+          <span>Kết nối tinh hoa đặc sản địa phương với mọi nhà.</span>
+          <span>© {new Date().getFullYear()} OCOP STORE</span>
+        </div>
+      </footer>
     </>
   );
 }
@@ -57,7 +64,7 @@ export function ProductCard({ p }) {
     <div className="card">
       {off > 0 && <span className="badge">-{off}%</span>}
       {p.ocop_stars > 0 && <span className="ocop-badge">OCOP {'★'.repeat(p.ocop_stars)}</span>}
-      <Link to={`/product/${p.slug}`}>
+      <Link to={`/product/${p.slug}`} aria-label={`Xem ${p.name}`}>
         <Img p={p} className="thumb" />
         <h3>{p.name}</h3>
       </Link>

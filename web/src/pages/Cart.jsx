@@ -7,7 +7,7 @@ export default function Cart() {
   if (!items.length) return <p className="empty">Giỏ hàng trống. <Link to="/">Tiếp tục mua sắm</Link></p>;
   return (
     <>
-      <h2>Giỏ hàng</h2>
+      <div className="section-heading"><div><h2>Giỏ hàng</h2><p>Kiểm tra sản phẩm trước khi đặt hàng</p></div></div>
       <div className="scroll">
         <table className="table">
           <thead><tr><th>Sản phẩm</th><th>Đơn giá</th><th>Số lượng</th><th>Thành tiền</th></tr></thead>

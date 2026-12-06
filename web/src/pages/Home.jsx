@@ -36,9 +36,21 @@ export default function Home() {
 
   return (
     <>
-      <div className="hero">
-        <h1>Mỗi xã một sản phẩm</h1>
-        <p>Khám phá những sản phẩm độc đáo từ khắp nơi</p>
+      <section className="hero">
+        <div className="hero-content">
+          <span className="eyebrow">Tinh hoa địa phương · Chất lượng Việt</span>
+          <h1>Mỗi sản phẩm kể một câu chuyện quê hương.</h1>
+          <p>Khám phá đặc sản vùng miền, sản phẩm OCOP và những giá trị bản địa được gìn giữ qua từng sản phẩm.</p>
+          <a className="hero-link" href="#products">Khám phá sản phẩm <span aria-hidden="true">→</span></a>
+        </div>
+      </section>
+      <section className="benefits" aria-label="Cam kết mua sắm">
+        <div className="benefit"><span className="benefit-mark">✓</span><span><strong>Đặc sản chọn lọc</strong><small>Ưu tiên sản phẩm địa phương chất lượng</small></span></div>
+        <div className="benefit"><span className="benefit-mark">⌂</span><span><strong>Rõ nguồn gốc</strong><small>Thông tin xuất xứ minh bạch</small></span></div>
+        <div className="benefit"><span className="benefit-mark">♡</span><span><strong>Ủng hộ địa phương</strong><small>Lan tỏa giá trị sản phẩm Việt</small></span></div>
+      </section>
+      <div className="section-heading">
+        <div><h2>Khám phá danh mục</h2><p>Tìm sản phẩm theo nhóm đặc sản bạn yêu thích</p></div>
       </div>
       <div className="chips">
         <button className={!category ? 'on' : ''} onClick={() => set({ category: '' })}>Tất cả</button>
@@ -48,8 +60,11 @@ export default function Home() {
           </button>
         ))}
       </div>
+      <div className="section-heading" id="products" style={{ marginTop: 22 }}>
+        <div><h2>{q ? 'Kết quả tìm kiếm' : 'Sản phẩm nổi bật'}</h2><p>{q ? `Kết quả cho "${q}"` : 'Những sản phẩm đặc sắc từ các vùng miền'}</p></div>
+      </div>
       <div className="toolbar">
-        <span className="muted">{q ? `Kết quả cho "${q}"` : 'Sản phẩm'}</span>
+        <span>{data.items.length ? `${data.items.length} sản phẩm trên trang` : 'Danh sách sản phẩm'}</span>
         <select value={sort} onChange={(e) => set({ sort: e.target.value })}>
           <option value="newest">Mới nhất</option>
           <option value="price_asc">Giá tăng dần</option>

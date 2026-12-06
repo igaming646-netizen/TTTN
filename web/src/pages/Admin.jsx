@@ -21,7 +21,7 @@ export default function Admin() {
   const [tab, setTab] = useState('stats');
   return (
     <>
-      <h2>Quản trị</h2>
+      <div className="section-heading"><div><h2>Trung tâm quản trị</h2><p>Theo dõi hoạt động và quản lý cửa hàng</p></div></div>
       <div className="tabs">
         {Object.entries(TABS).map(([k, v]) => (
           <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{v}</button>
