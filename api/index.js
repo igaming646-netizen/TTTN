@@ -6,13 +6,53 @@ require('./db');
 // Nhận xét mục 3.5: CORS đang mở cho mọi nguồn → giới hạn theo origin của
 // giao diện (mặc định cổng dev Vite 5173), cấu hình qua biến môi trường
 // CORS_ORIGIN khi triển khai thật.
-const ALLOWED_ORIGINS = (process.env.CORS_ORIGIN || 'http://localhost:5173').split(',');
+const ALLOWED_ORIGINS = (process.env.CORS_ORIGIN || 'http://localhost:5173')
+  .split(',')
+  .map(origin => origin.trim());
+
+function isLocalNetworkOrigin(origin) {
+  if (process.env.NODE_ENV === 'production') return false;
+
+  try {
+    const url = new URL(origin);
+
+    if (url.protocol !== 'http:' || url.port !== '5173') return false;
+
+    const parts = url.hostname.split('.');
+    if (parts.length !== 4) return false;
+
+    const ip = parts.map(Number);
+
+    if (ip.some(n => !Number.isInteger(n) || n < 0 || n > 255)) {
+      return false;
+    }
+
+    return (
+      ip[0] === 10 ||
+      (ip[0] === 192 && ip[1] === 168) ||
+      (ip[0] === 172 && ip[1] >= 16 && ip[1] <= 31)
+    );
+  } catch {
+    return false;
+  }
+}
 
 const app = express();
+
 app.use(cors({
   origin(origin, cb) {
-    if (!origin || ALLOWED_ORIGINS.includes(origin)) return cb(null, true);
-    cb(Object.assign(new Error('CORS: nguồn không được phép'), { status: 403 }));
+    if (
+      !origin ||
+      ALLOWED_ORIGINS.includes(origin) ||
+      isLocalNetworkOrigin(origin)
+    ) {
+      return cb(null, true);
+    }
+
+    console.log('CORS blocked origin:', origin);
+    cb(Object.assign(new Error('CORS: nguồn không được phép'), {
+      status: 403,
+    }));
   },
 }));
 app.use(express.json());
