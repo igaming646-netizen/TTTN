@@ -2,14 +2,15 @@ export const money = (n) => `${Number(n).toLocaleString('vi-VN')}₫`;
 
 export async function api(path, { method = 'GET', body, headers = {} } = {}) {
   const token = localStorage.getItem('token');
+  const isFormData = body instanceof FormData;
   const res = await fetch(`/api${path}`, {
     method,
     headers: {
-      'Content-Type': 'application/json',
+      ...(!isFormData && { 'Content-Type': 'application/json' }),
       ...(token && { Authorization: `Bearer ${token}` }),
       ...headers,
     },
-    body: body && JSON.stringify(body),
+    body: body == null ? undefined : isFormData ? body : JSON.stringify(body),
   });
   if (res.status === 204) return null;
   const data = await res.json().catch(() => ({}));

@@ -137,13 +137,29 @@ function Products() {
   const { data: cats } = useApi('/categories');
   const [form, setForm] = useState(null);
   const [msg, setMsg] = useState('');
+  const [imageFile, setImageFile] = useState(null);
+  const [imagePreview, setImagePreview] = useState('');
 
-  const edit = (p) => setForm({
-    ...p, category_id: p.category_id ?? '', sale_price: p.sale_price ?? '',
-    description: p.description ?? '', origin: p.origin ?? '', producer: p.producer ?? '',
-    story: p.story ?? '', ocop_stars: String(p.ocop_stars ?? 0),
-    price: String(p.price), stock: String(p.stock), is_active: !!p.is_active,
-  });
+  useEffect(() => {
+    if (!imageFile) {
+      setImagePreview('');
+      return undefined;
+    }
+
+    const previewUrl = URL.createObjectURL(imageFile);
+    setImagePreview(previewUrl);
+    return () => URL.revokeObjectURL(previewUrl);
+  }, [imageFile]);
+
+  const edit = (p) => {
+    setImageFile(null);
+    setForm({
+      ...p, category_id: p.category_id ?? '', sale_price: p.sale_price ?? '',
+      description: p.description ?? '', origin: p.origin ?? '', producer: p.producer ?? '',
+      story: p.story ?? '', ocop_stars: String(p.ocop_stars ?? 0),
+      price: String(p.price), stock: String(p.stock), is_active: !!p.is_active,
+    });
+  };
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
 
   const save = async (e) => {
@@ -154,13 +170,25 @@ function Products() {
       category_id: form.category_id ? Number(form.category_id) : null,
       price: Number(form.price),
       sale_price: form.sale_price === '' ? null : Number(form.sale_price),
-      unit: form.unit.trim(), stock: Number(form.stock), brand: form.brand.trim(), image: form.image.trim(),
+      unit: form.unit.trim(), stock: Number(form.stock), brand: form.brand.trim(),
       origin: form.origin.trim(), producer: form.producer.trim(), ocop_stars: Number(form.ocop_stars),
       story: form.story.trim(), is_active: form.is_active,
     };
     try {
-      await api(form.id ? `/products/${form.id}` : '/products', { method: form.id ? 'PUT' : 'POST', body });
+      const payload = new FormData();
+      Object.entries(body).forEach(([key, value]) => {
+        payload.append(key, value == null ? '' : String(value));
+      });
+
+      if (imageFile) payload.append('image', imageFile);
+      else payload.append('image', form.image?.trim() || '');
+
+      await api(form.id ? `/products/${form.id}` : '/products', {
+        method: form.id ? 'PUT' : 'POST',
+        body: payload,
+      });
       setForm(null);
+      setImageFile(null);
       reload();
     } catch (err) { setMsg(err.message); }
   };
@@ -183,13 +211,13 @@ function Products() {
   if (error) return <p className="err">{error}</p>;
   return (
     <>
-      <button className="btn" onClick={() => { setMsg(''); setForm(EMPTY); }}>Thêm sản phẩm</button>
+      <button className="btn" onClick={() => { setMsg(''); setImageFile(null); setForm(EMPTY); }}>Thêm sản phẩm</button>
       {form && (
         <form className="form admin-form product-editor" onSubmit={save}>
           <div className="editor-heading">
             <div><span className="eyebrow">QUẢN LÝ DANH MỤC HÀNG HÓA</span><h3>{form.id ? 'Cập nhật sản phẩm' : 'Thêm sản phẩm mới'}</h3>
               <p>Nhập thông tin sản phẩm và hồ sơ OCOP để hiển thị đầy đủ trên trang chi tiết.</p></div>
-            <button type="button" className="link" onClick={() => setForm(null)}>Đóng</button>
+            <button type="button" className="link" onClick={() => { setForm(null); setImageFile(null); }}>Đóng</button>
           </div>
           <section className="editor-section">
             <div className="editor-section-title"><b>01</b><div><strong>Thông tin cơ bản</strong><small>Tên gọi, phân loại và mô tả sản phẩm</small></div></div>
@@ -230,12 +258,27 @@ function Products() {
           </section>
           <section className="editor-section">
             <div className="editor-section-title"><b>04</b><div><strong>Hình ảnh & hiển thị</strong><small>Ảnh đại diện và trạng thái kinh doanh</small></div></div>
-            <label>Đường dẫn ảnh<input type="url" placeholder="https://..." value={form.image} onChange={set('image')} /></label>
-            {form.image && <div className="image-preview"><img src={form.image} alt="Xem trước sản phẩm" onError={(e) => { e.currentTarget.style.display = 'none'; }} /><span>Xem trước ảnh sản phẩm</span></div>}
+            <label>Chọn ảnh sản phẩm
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                onChange={(e) => setImageFile(e.target.files?.[0] || null)}
+              />
+            </label>
+            {(imagePreview || form.image) && (
+              <div className="image-preview">
+                <img
+                  src={imagePreview || form.image}
+                  alt="Xem trước sản phẩm"
+                  onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                />
+                <span>{imageFile ? 'Ảnh mới được chọn' : 'Ảnh hiện tại'}</span>
+              </div>
+            )}
             <label className="check"><input type="checkbox" checked={form.is_active} onChange={set('is_active')} /> Đang kinh doanh và hiển thị trên cửa hàng</label>
           </section>
           {msg && <p className="err">{msg}</p>}
-          <div className="editor-actions"><button className="btn">{form.id ? 'Lưu thay đổi' : 'Tạo sản phẩm'}</button><button type="button" className="link" onClick={() => setForm(null)}>Hủy bỏ</button></div>
+          <div className="editor-actions"><button className="btn">{form.id ? 'Lưu thay đổi' : 'Tạo sản phẩm'}</button><button type="button" className="link" onClick={() => { setForm(null); setImageFile(null); }}>Hủy bỏ</button></div>
         </form>
       )}
       {!form && msg && <p className="err">{msg}</p>}
