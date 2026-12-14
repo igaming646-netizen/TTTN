@@ -47,7 +47,23 @@ try {
     const sidecar = `${dest}${ext}`;
     if (fs.existsSync(sidecar)) throw new Error(`SQLite sidecar exists (${sidecar}). Stop the API and retry; no files were replaced.`);
   }
-  fs.renameSync(staged, dest);
+  // Windows cannot reliably rename a staged file over an existing destination.
+  // Move the live file aside first, then atomically place the verified staged file.
+  const displaced = `${dest}.replaced-${stamp}.tmp`;
+  let movedCurrent = false;
+  if (fs.existsSync(dest)) {
+    fs.renameSync(dest, displaced);
+    movedCurrent = true;
+  }
+
+  try {
+    fs.renameSync(staged, dest);
+  } catch (replaceError) {
+    if (movedCurrent && !fs.existsSync(dest)) fs.renameSync(displaced, dest);
+    throw replaceError;
+  }
+
+  if (movedCurrent && fs.existsSync(displaced)) fs.unlinkSync(displaced);
   console.log(`Database restored from: ${src}`);
   if (fs.existsSync(safety)) console.log(`Previous database safety copy: ${safety}`);
   console.log('Start the API and run a smoke test.');
