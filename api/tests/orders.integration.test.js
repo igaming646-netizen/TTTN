@@ -197,6 +197,23 @@ test('product API rejects prices and stock outside the safe integer range', asyn
   assert.equal(response.status, 400);
 });
 
+test('product API returns 400 for malformed field types instead of crashing', async () => {
+  const invalidPayloads = [
+    { name: { unexpected: true }, price: 100, stock: 1, ocop_stars: 0 },
+    { name: 'Bad description', price: 100, stock: 1, description: { unexpected: true } },
+    { name: 'Bad active', price: 100, stock: 1, is_active: 'sometimes' },
+  ];
+
+  for (const body of invalidPayloads) {
+    const response = await request('/products', {
+      method: 'POST',
+      headers: adminHeaders,
+      body,
+    });
+    assert.equal(response.status, 400);
+  }
+});
+
 test.after(async () => {
   await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   db.close();
