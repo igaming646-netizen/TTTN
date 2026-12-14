@@ -34,7 +34,7 @@ const createOrder = db.transaction((userId, customer, items, idempotencyKey, own
   const dec = db.prepare('UPDATE products SET stock = stock - ? WHERE id = ? AND stock >= ?');
   const getP = db.prepare('SELECT id, name, price, sale_price, stock FROM products WHERE id = ? AND is_active = 1');
   const logStock = db.prepare(
-    'INSERT INTO stock_logs (product_id, change, reason, order_id) VALUES (?, ?, ?, ?)');
+    'INSERT INTO stock_logs (product_id, change, reason, order_id, changed_by, stock_before, stock_after) VALUES (?, ?, ?, ?, ?, ?, ?)');
 
   const lines = items.map(({ product_id, qty }) => {
     const p = getP.get(product_id);
@@ -52,7 +52,8 @@ const createOrder = db.transaction((userId, customer, items, idempotencyKey, own
     'INSERT INTO order_items (order_id, product_id, name, qty, unit_price) VALUES (?, ?, ?, ?, ?)');
   lines.forEach((line) => {
     insItem.run(id, line.product_id, line.name, line.qty, line.unit_price);
-    logStock.run(line.product_id, -line.qty, 'dat_hang', id);
+    const current = getP.get(line.product_id);
+    logStock.run(line.product_id, -line.qty, 'dat_hang', id, userId, current.stock + line.qty, current.stock);
   });
 
   db.prepare(
@@ -65,18 +66,21 @@ const createOrder = db.transaction((userId, customer, items, idempotencyKey, own
 // BEGIN IMMEDIATE tuần tự hóa việc kiểm tra khóa và tạo đơn giữa các request/connection.
 const createOrderImmediate = createOrder.immediate;
 
-const changeStatus = db.transaction((id, next) => {
+const changeStatus = db.transaction((id, next, changedBy) => {
   const o = db.prepare('SELECT * FROM orders WHERE id = ?').get(id);
   if (!o) throw httpError(404, 'Không tìm thấy đơn hàng');
   if (!TRANSITIONS[o.status].includes(next))
     throw httpError(400, `Không thể chuyển từ "${o.status}" sang "${next}"`);
   if (next === 'huy') {
     const logStock = db.prepare(
-      'INSERT INTO stock_logs (product_id, change, reason, order_id) VALUES (?, ?, ?, ?)');
+      'INSERT INTO stock_logs (product_id, change, reason, order_id, changed_by, stock_before, stock_after) VALUES (?, ?, ?, ?, ?, ?, ?)');
     db.prepare('SELECT product_id, qty FROM order_items WHERE order_id = ?').all(id)
       .forEach((item) => {
-        db.prepare('UPDATE products SET stock = stock + ? WHERE id = ?').run(item.qty, item.product_id);
-        logStock.run(item.product_id, item.qty, 'huy_don', id);
+        const current = db.prepare('SELECT stock FROM products WHERE id = ?').get(item.product_id);
+        if (!current) throw httpError(409, 'Không thể hoàn kho vì sản phẩm không còn tồn tại');
+        const stockAfter = current.stock + item.qty;
+        db.prepare('UPDATE products SET stock = ? WHERE id = ?').run(stockAfter, item.product_id);
+        logStock.run(item.product_id, item.qty, 'huy_don', id, changedBy, current.stock, stockAfter);
       });
   }
   db.prepare('UPDATE orders SET status = ? WHERE id = ?').run(next, id);
@@ -178,7 +182,7 @@ router.get('/:id', requireAuth, (req, res, next) => {
 
 router.patch('/:id/status', requireAdmin, (req, res, next) => {
   try {
-    changeStatus(req.params.id, req.body.status);
+    changeStatus(req.params.id, req.body.status, req.user.id);
     res.json(withItems(db.prepare('SELECT * FROM orders WHERE id = ?').get(req.params.id)));
   } catch (error) {
     next(error);
