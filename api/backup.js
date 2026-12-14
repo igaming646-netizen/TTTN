@@ -3,7 +3,7 @@ const fs = require('fs');
 const Database = require('better-sqlite3');
 const db = require('./db');
 
-const dir = path.join(__dirname, 'backups');
+const dir = path.resolve(process.env.BACKUP_DIR || path.join(__dirname, 'backups'));
 fs.mkdirSync(dir, { recursive: true });
 const stamp = new Date().toISOString().replace(/[:.]/g, '-');
 const file = path.join(dir, `backup-${stamp}.db`);
