@@ -123,16 +123,17 @@ router.get('/:idOrSlug', (req, res, next) => {
 });
 
 const validate = (b) => {
-  if (!b.name?.trim() || !Number.isInteger(b.price) || b.price < 0)
-    return 'Tên hoặc giá không hợp lệ';
+  if (!b.name?.trim() || b.name.trim().length > 180 ||
+      !Number.isSafeInteger(b.price) || b.price < 0)
+    return 'Tên tối đa 180 ký tự và giá phải là số nguyên không âm trong giới hạn an toàn';
   if (b.sale_price != null &&
-      (!Number.isInteger(b.sale_price) || b.sale_price < 0 || b.sale_price > b.price))
+      (!Number.isSafeInteger(b.sale_price) || b.sale_price < 0 || b.sale_price > b.price))
     return 'Giá khuyến mãi không hợp lệ';
-  if (!Number.isInteger(b.stock) || b.stock < 0)
+  if (!Number.isSafeInteger(b.stock) || b.stock < 0)
     return 'Tồn kho không hợp lệ';
-  if (!Number.isInteger(b.ocop_stars) || b.ocop_stars < 0 || b.ocop_stars > 5)
+  if (!Number.isSafeInteger(b.ocop_stars) || b.ocop_stars < 0 || b.ocop_stars > 5)
     return 'Số sao OCOP phải từ 0 đến 5';
-  if (b.category_id != null && (!Number.isInteger(b.category_id) || b.category_id < 1))
+  if (b.category_id != null && (!Number.isSafeInteger(b.category_id) || b.category_id < 1))
     return 'Danh mục không hợp lệ';
   return null;
 };
