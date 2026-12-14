@@ -36,12 +36,16 @@ const createOrder = db.transaction((userId, customer, items, idempotencyKey, own
   const logStock = db.prepare(
     'INSERT INTO stock_logs (product_id, change, reason, order_id, changed_by, stock_before, stock_after) VALUES (?, ?, ?, ?, ?, ?, ?)');
 
-  const lines = items.map(({ product_id, qty }) => {
+  const lines = items.map(({ product_id, qty, expected_unit_price }) => {
     const p = getP.get(product_id);
-    if (!p) throw httpError(404, `Sản phẩm #${product_id} không tồn tại`);
+    if (!p) throw httpError(404, 'Sản phẩm không tồn tại');
+    const unitPrice = p.sale_price ?? p.price;
+    if (expected_unit_price != null && expected_unit_price !== unitPrice) {
+      throw httpError(409, 'Giá sản phẩm đã thay đổi. Vui lòng cập nhật giỏ hàng rồi thử lại.');
+    }
     if (!dec.run(qty, p.id, qty).changes)
-      throw httpError(409, `"${p.name}" chỉ còn ${p.stock} sản phẩm`);
-    return { product_id: p.id, name: p.name, qty, unit_price: p.sale_price ?? p.price };
+      throw httpError(409, 'Sản phẩm không còn đủ tồn kho');
+    return { product_id: p.id, name: p.name, qty, unit_price: unitPrice };
   });
 
   const total = lines.reduce((sum, line) => sum + line.qty * line.unit_price, 0);
@@ -132,16 +136,21 @@ router.post('/', orderLimiter, optionalAuth, (req, res, next) => {
   for (const item of items) {
     const productId = Number(item.product_id);
     const qty = Number(item.qty);
-    if (!Number.isSafeInteger(productId) || productId < 1 || !Number.isSafeInteger(qty) || qty < 1)
-      return next(httpError(400, 'Sản phẩm hoặc số lượng không hợp lệ'));
-    const mergedQty = (merged.get(productId) || 0) + qty;
+    const expectedPrice = item.expected_unit_price == null ? null : Number(item.expected_unit_price);
+    if (!Number.isSafeInteger(productId) || productId < 1 || !Number.isSafeInteger(qty) || qty < 1 ||
+        (expectedPrice != null && (!Number.isSafeInteger(expectedPrice) || expectedPrice < 0)))
+      return next(httpError(400, 'Sản phẩm, số lượng hoặc giá xác nhận không hợp lệ'));
+    const previous = merged.get(productId);
+    if (previous && previous.expected_unit_price !== expectedPrice)
+      return next(httpError(400, 'Các dòng trùng sản phẩm phải có cùng giá xác nhận'));
+    const mergedQty = (previous?.qty || 0) + qty;
     if (mergedQty > 999)
       return next(httpError(400, 'Tổng số lượng của một sản phẩm không được vượt quá 999'));
-    merged.set(productId, mergedQty);
+    merged.set(productId, { qty: mergedQty, expected_unit_price: expectedPrice });
   }
 
   const normalizedItems = [...merged]
-    .map(([product_id, qty]) => ({ product_id, qty }))
+    .map(([product_id, value]) => ({ product_id, ...value }))
     .sort((a, b) => a.product_id - b.product_id);
   const requestHash = crypto.createHash('sha256')
     .update(JSON.stringify({ ...customer, items: normalizedItems }))
