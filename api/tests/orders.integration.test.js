@@ -81,9 +81,11 @@ test('admin stock adjustment is audited and product PUT cannot overwrite stock',
   const logs = await request(`/products/${productId}/stock-logs`, { headers: adminHeaders });
   assert.equal(logs.status, 200);
   assert.equal(logs.data.length, 2);
-  assert.equal(logs.data[1].stock_before, 8);
-  assert.equal(logs.data[1].stock_after, 5);
-  assert.equal(logs.data[1].changed_by, adminId);
+  assert.equal(logs.data[0].stock_before, 8);
+  assert.equal(logs.data[0].stock_after, 5);
+  assert.equal(logs.data[0].changed_by, adminId);
+  assert.equal(logs.data[1].stock_before, 10);
+  assert.equal(logs.data[1].stock_after, 8);
 });
 
 test('cancelling an order restores stock once and records the admin', async () => {
