@@ -106,6 +106,28 @@ function Categories() {
         </form>
       )}
       {!form && msg && <p className="err">{msg}</p>}
+      {stockLogs && (
+        <section className="admin-form">
+          <div className="row">
+            <h3>Lịch sử kho: {stockLogs.product.name}</h3>
+            <button type="button" className="link" onClick={() => setStockLogs(null)}>Đóng</button>
+          </div>
+          {!stockLogs.logs.length ? <p className="muted">Chưa có lịch sử điều chỉnh kho.</p> : (
+            <div className="scroll">
+              <table className="table">
+                <thead><tr><th>Thời điểm</th><th>Biến động</th><th>Tồn trước</th><th>Tồn sau</th><th>Lý do</th><th>Người thực hiện</th></tr></thead>
+                <tbody>{stockLogs.logs.map((log) => (
+                  <tr key={log.id}>
+                    <td>{log.created_at}</td><td>{log.change > 0 ? '+' : ''}{log.change}</td>
+                    <td>{log.stock_before ?? '—'}</td><td>{log.stock_after ?? '—'}</td>
+                    <td>{log.reason}</td><td>{log.changed_by_name || (log.changed_by ? `#${log.changed_by}` : 'Hệ thống')}</td>
+                  </tr>
+                ))}</tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
       {!data ? <p className="muted">Đang tải...</p> : (
         <div className="scroll">
           <table className="table">
@@ -139,6 +161,7 @@ function Products() {
   const [msg, setMsg] = useState('');
   const [imageFile, setImageFile] = useState(null);
   const [imagePreview, setImagePreview] = useState('');
+  const [stockLogs, setStockLogs] = useState(null);
 
   useEffect(() => {
     if (!imageFile) {
@@ -216,6 +239,13 @@ function Products() {
         body: { delta, reason: reason.trim() },
       });
       reload();
+    } catch (err) { setMsg(err.message); }
+  };
+
+  const showStockLogs = async (p) => {
+    try {
+      const logs = await api(`/products/${p.id}/stock-logs`);
+      setStockLogs({ product: p, logs });
     } catch (err) { setMsg(err.message); }
   };
 
@@ -321,6 +351,7 @@ function Products() {
                   <td className="actions">
                     <button className="link" onClick={() => edit(p)}>Sửa</button>
                     <button className="link" onClick={() => adjustStock(p)}>Điều chỉnh kho</button>
+                    <button className="link" onClick={() => showStockLogs(p)}>Lịch sử kho</button>
                     <button className="link" onClick={() => toggle(p)}>{p.is_active ? 'Ẩn' : 'Hiện'}</button>
                     <button className="link" onClick={() => del(p)}>Xóa</button>
                   </td>
