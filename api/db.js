@@ -110,4 +110,102 @@ if (!cols.includes('ocop_stars'))
   db.exec('ALTER TABLE products ADD COLUMN ocop_stars INTEGER DEFAULT 0 CHECK (ocop_stars BETWEEN 0 AND 5)');
 if (!cols.includes('story')) db.exec("ALTER TABLE products ADD COLUMN story TEXT DEFAULT ''");
 
+
+/*
+ * SQLite INTEGER affinity không tự từ chối số thực hoặc chuỗi số.
+ * Các trigger dưới đây áp dụng cả với database đã tồn tại, không cần rebuild bảng.
+ */
+db.exec(`
+CREATE TRIGGER IF NOT EXISTS validate_products_insert
+BEFORE INSERT ON products BEGIN
+  SELECT CASE WHEN typeof(NEW.price) != 'integer' OR NEW.price < 0
+    THEN RAISE(ABORT, 'products.price must be a non-negative integer') END;
+  SELECT CASE WHEN NEW.sale_price IS NOT NULL AND
+      (typeof(NEW.sale_price) != 'integer' OR NEW.sale_price < 0 OR NEW.sale_price > NEW.price)
+    THEN RAISE(ABORT, 'products.sale_price is invalid') END;
+  SELECT CASE WHEN typeof(NEW.stock) != 'integer' OR NEW.stock < 0
+    THEN RAISE(ABORT, 'products.stock must be a non-negative integer') END;
+  SELECT CASE WHEN typeof(NEW.is_active) != 'integer' OR NEW.is_active NOT IN (0, 1)
+    THEN RAISE(ABORT, 'products.is_active must be 0 or 1') END;
+  SELECT CASE WHEN typeof(NEW.ocop_stars) != 'integer' OR NEW.ocop_stars NOT BETWEEN 0 AND 5
+    THEN RAISE(ABORT, 'products.ocop_stars must be an integer from 0 to 5') END;
+END;
+
+CREATE TRIGGER IF NOT EXISTS validate_products_update
+BEFORE UPDATE OF price, sale_price, stock, is_active, ocop_stars ON products BEGIN
+  SELECT CASE WHEN typeof(NEW.price) != 'integer' OR NEW.price < 0
+    THEN RAISE(ABORT, 'products.price must be a non-negative integer') END;
+  SELECT CASE WHEN NEW.sale_price IS NOT NULL AND
+      (typeof(NEW.sale_price) != 'integer' OR NEW.sale_price < 0 OR NEW.sale_price > NEW.price)
+    THEN RAISE(ABORT, 'products.sale_price is invalid') END;
+  SELECT CASE WHEN typeof(NEW.stock) != 'integer' OR NEW.stock < 0
+    THEN RAISE(ABORT, 'products.stock must be a non-negative integer') END;
+  SELECT CASE WHEN typeof(NEW.is_active) != 'integer' OR NEW.is_active NOT IN (0, 1)
+    THEN RAISE(ABORT, 'products.is_active must be 0 or 1') END;
+  SELECT CASE WHEN typeof(NEW.ocop_stars) != 'integer' OR NEW.ocop_stars NOT BETWEEN 0 AND 5
+    THEN RAISE(ABORT, 'products.ocop_stars must be an integer from 0 to 5') END;
+END;
+
+CREATE TRIGGER IF NOT EXISTS validate_orders_insert
+BEFORE INSERT ON orders BEGIN
+  SELECT CASE WHEN typeof(NEW.total) != 'integer' OR NEW.total < 0
+    THEN RAISE(ABORT, 'orders.total must be a non-negative integer') END;
+END;
+CREATE TRIGGER IF NOT EXISTS validate_orders_update
+BEFORE UPDATE OF total ON orders BEGIN
+  SELECT CASE WHEN typeof(NEW.total) != 'integer' OR NEW.total < 0
+    THEN RAISE(ABORT, 'orders.total must be a non-negative integer') END;
+END;
+
+CREATE TRIGGER IF NOT EXISTS validate_order_items_insert
+BEFORE INSERT ON order_items BEGIN
+  SELECT CASE WHEN typeof(NEW.qty) != 'integer' OR NEW.qty NOT BETWEEN 1 AND 999
+    THEN RAISE(ABORT, 'order_items.qty must be an integer from 1 to 999') END;
+  SELECT CASE WHEN typeof(NEW.unit_price) != 'integer' OR NEW.unit_price < 0
+    THEN RAISE(ABORT, 'order_items.unit_price must be a non-negative integer') END;
+END;
+CREATE TRIGGER IF NOT EXISTS validate_order_items_update
+BEFORE UPDATE OF qty, unit_price ON order_items BEGIN
+  SELECT CASE WHEN typeof(NEW.qty) != 'integer' OR NEW.qty NOT BETWEEN 1 AND 999
+    THEN RAISE(ABORT, 'order_items.qty must be an integer from 1 to 999') END;
+  SELECT CASE WHEN typeof(NEW.unit_price) != 'integer' OR NEW.unit_price < 0
+    THEN RAISE(ABORT, 'order_items.unit_price must be a non-negative integer') END;
+END;
+
+CREATE TRIGGER IF NOT EXISTS prevent_category_cycle_insert
+BEFORE INSERT ON categories WHEN NEW.parent_id IS NOT NULL BEGIN
+  SELECT CASE WHEN NEW.parent_id = NEW.id
+    THEN RAISE(ABORT, 'category cannot be its own parent') END;
+  SELECT CASE WHEN EXISTS (
+    WITH RECURSIVE descendants(id) AS (
+      SELECT NEW.id
+      UNION ALL
+      SELECT c.id FROM categories c JOIN descendants d ON c.parent_id = d.id
+    )
+    SELECT 1 FROM descendants WHERE id = NEW.parent_id
+  ) THEN RAISE(ABORT, 'category hierarchy cycle detected') END;
+END;
+CREATE TRIGGER IF NOT EXISTS prevent_category_cycle_update
+BEFORE UPDATE OF parent_id ON categories WHEN NEW.parent_id IS NOT NULL BEGIN
+  SELECT CASE WHEN NEW.parent_id = NEW.id
+    THEN RAISE(ABORT, 'category cannot be its own parent') END;
+  SELECT CASE WHEN EXISTS (
+    WITH RECURSIVE descendants(id) AS (
+      SELECT NEW.id
+      UNION ALL
+      SELECT c.id FROM categories c JOIN descendants d ON c.parent_id = d.id
+    )
+    SELECT 1 FROM descendants WHERE id = NEW.parent_id
+  ) THEN RAISE(ABORT, 'category hierarchy cycle detected') END;
+END;
+
+CREATE TRIGGER IF NOT EXISTS validate_idempotency_insert
+BEFORE INSERT ON idempotency_keys BEGIN
+  SELECT CASE WHEN NEW.owner_key IS NULL OR length(NEW.owner_key) = 0
+    THEN RAISE(ABORT, 'idempotency owner_key is required') END;
+  SELECT CASE WHEN NEW.request_hash IS NULL OR length(NEW.request_hash) != 64
+    THEN RAISE(ABORT, 'idempotency request_hash is invalid') END;
+END;
+`);
+
 module.exports = db;
