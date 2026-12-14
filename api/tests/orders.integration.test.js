@@ -102,6 +102,33 @@ test('admin stock adjustment is audited and product PUT cannot overwrite stock',
   assert.equal(logs.data[1].stock_after, 8);
 });
 
+test('admin permissions follow the current database role, not a stale JWT claim', async () => {
+  db.prepare("UPDATE users SET role = 'khach' WHERE id = ?").run(adminId);
+  const demoted = await request('/products?all=1&limit=100', { headers: adminHeaders });
+  assert.equal(demoted.status, 200);
+  assert.ok(!demoted.data.items.some((product) => product.id === productId));
+
+  const forbidden = await request(`/products/${productId}/stock-logs`, { headers: adminHeaders });
+  assert.equal(forbidden.status, 403);
+
+  db.prepare("UPDATE users SET role = 'admin' WHERE id = ?").run(adminId);
+  const restored = await request(`/products/${productId}/stock-logs`, { headers: adminHeaders });
+  assert.equal(restored.status, 200);
+});
+
+test('deleted accounts cannot continue using previously issued JWTs', async () => {
+  const temporaryId = Number(db.prepare(
+    "INSERT INTO users (name, email, password_hash, role) VALUES ('Temporary', 'temporary@test.invalid', 'unused', 'khach')"
+  ).run().lastInsertRowid);
+  const temporaryToken = sign({ id: temporaryId, role: 'admin' });
+  db.prepare('DELETE FROM users WHERE id = ?').run(temporaryId);
+
+  const response = await request('/orders/mine', {
+    headers: { Authorization: `Bearer ${temporaryToken}` },
+  });
+  assert.equal(response.status, 401);
+});
+
 test('cancelling an order restores stock once and records the admin', async () => {
   const cancelled = await request('/orders/1/status', {
     method: 'PATCH', body: { status: 'huy' }, headers: adminHeaders,
