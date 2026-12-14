@@ -67,7 +67,7 @@ cd api
 npm run seed
 ```
 
-**Cảnh báo:** `seed.js` hiện xóa dữ liệu trong các bảng đơn hàng, chi tiết đơn, sản phẩm, danh mục và người dùng trước khi tạo dữ liệu mẫu. Không chạy lệnh này trên database đang sử dụng hoặc môi trường production.
+**Cảnh báo:** `npm run seed` chỉ dành cho database local dùng thử. Lệnh sẽ làm mới dữ liệu demo và được bảo vệ bởi `seed-guard.js`: nếu database đã có đơn hàng, khóa idempotency hoặc lịch sử biến động kho, lệnh sẽ từ chối chạy để tránh xóa lịch sử vận hành. Không chạy seed trên database đang sử dụng hoặc môi trường production.
 
 Tài khoản demo được tạo bởi seed:
 
