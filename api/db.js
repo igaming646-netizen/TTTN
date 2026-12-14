@@ -1,7 +1,7 @@
 const Database = require('better-sqlite3');
 const path = require('path');
 
-const db = new Database(path.join(__dirname, 'store.db'));
+const db = new Database(process.env.DB_PATH || path.join(__dirname, 'store.db'));
 db.pragma('journal_mode = WAL');
 db.pragma('foreign_keys = ON');
 
@@ -60,7 +60,6 @@ CREATE INDEX IF NOT EXISTS idx_products_category ON products(category_id);
 CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id);
 CREATE INDEX IF NOT EXISTS idx_orders_status ON orders(status);
 CREATE INDEX IF NOT EXISTS idx_order_items_order_product ON order_items(order_id, product_id);
-CREATE INDEX IF NOT EXISTS idx_stock_logs_product_created ON stock_logs(product_id, created_at DESC);
 
 -- Chống tạo đơn trùng: khóa gắn với chủ sở hữu và hash nội dung yêu cầu.
 CREATE TABLE IF NOT EXISTS idempotency_keys (
@@ -83,6 +82,7 @@ CREATE TABLE IF NOT EXISTS stock_logs (
   stock_after INTEGER,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+CREATE INDEX IF NOT EXISTS idx_stock_logs_product_created ON stock_logs(product_id, created_at DESC);
 `);
 
 // Bổ sung metadata cho nhật ký kho cũ mà không xóa lịch sử hiện có.
