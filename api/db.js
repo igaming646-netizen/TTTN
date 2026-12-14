@@ -5,7 +5,8 @@ const db = new Database(process.env.DB_PATH || path.join(__dirname, 'store.db'))
 db.pragma('journal_mode = WAL');
 db.pragma('foreign_keys = ON');
 
-db.exec(`
+const migrate = db.transaction(() => {
+  db.exec(`
 CREATE TABLE IF NOT EXISTS categories (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   name TEXT NOT NULL,
@@ -217,5 +218,10 @@ BEFORE UPDATE OF owner_key, request_hash ON idempotency_keys BEGIN
     THEN RAISE(ABORT, 'idempotency request_hash is invalid') END;
 END;
 `);
+
+});
+
+// Schema creation, additive migrations and trigger installation are atomic.
+migrate();
 
 module.exports = db;
