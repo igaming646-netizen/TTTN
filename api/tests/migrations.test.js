@@ -155,10 +155,14 @@ test('actual repository database migration preserves all existing rows', (t) => 
       ORDER BY name
     `).all().map((row) => row.name);
 
-    return Object.fromEntries(tables.map((table) => [
-      table,
-      database.prepare(`SELECT * FROM "${table}" ORDER BY rowid`).all()
-    ]));
+    return Object.fromEntries(tables.map((table) => {
+      const columns = database.prepare(`PRAGMA table_info("${table}")`).all().map((column) => column.name);
+      const projection = columns.map((column) => `"${column.replace(/"/g, '""')}"`).join(', ');
+      return [table, {
+        columns,
+        rows: database.prepare(`SELECT ${projection} FROM "${table}" ORDER BY rowid`).all()
+      }];
+    }));
   };
 
   const beforeDb = new Database(dbPath, { readonly: true });
@@ -180,8 +184,10 @@ test('actual repository database migration preserves all existing rows', (t) => 
   const migrated = new Database(dbPath, { readonly: true });
   try {
     const after = snapshot(migrated);
-    for (const [table, rows] of Object.entries(before)) {
-      assert.deepEqual(after[table], rows, `Existing rows in ${table} must remain unchanged`);
+    for (const [table, snapshot] of Object.entries(before)) {
+      const projection = snapshot.columns.map((column) => `"${column.replace(/"/g, '""')}"`).join(', ');
+      const rowsAfter = migrated.prepare(`SELECT ${projection} FROM "${table}" ORDER BY rowid`).all();
+      assert.deepEqual(rowsAfter, snapshot.rows, `Existing values in ${table} must remain unchanged`);
     }
     assert.equal(migrated.pragma('integrity_check', { simple: true }), 'ok');
     assert.deepEqual(migrated.pragma('foreign_key_check'), []);
