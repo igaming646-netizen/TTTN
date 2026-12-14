@@ -15,8 +15,7 @@ node_modules/
 *.sqlite3
 api/backups/
 
-# Runtime uploads and generated files
-api/uploads/
+# Runtime generated files
 api/tmp/
 api/logs/
 
