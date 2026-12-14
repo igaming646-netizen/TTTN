@@ -106,28 +106,6 @@ function Categories() {
         </form>
       )}
       {!form && msg && <p className="err">{msg}</p>}
-      {stockLogs && (
-        <section className="admin-form">
-          <div className="row">
-            <h3>Lịch sử kho: {stockLogs.product.name}</h3>
-            <button type="button" className="link" onClick={() => setStockLogs(null)}>Đóng</button>
-          </div>
-          {!stockLogs.logs.length ? <p className="muted">Chưa có lịch sử điều chỉnh kho.</p> : (
-            <div className="scroll">
-              <table className="table">
-                <thead><tr><th>Thời điểm</th><th>Biến động</th><th>Tồn trước</th><th>Tồn sau</th><th>Lý do</th><th>Người thực hiện</th></tr></thead>
-                <tbody>{stockLogs.logs.map((log) => (
-                  <tr key={log.id}>
-                    <td>{log.created_at}</td><td>{log.change > 0 ? '+' : ''}{log.change}</td>
-                    <td>{log.stock_before ?? '—'}</td><td>{log.stock_after ?? '—'}</td>
-                    <td>{log.reason}</td><td>{log.changed_by_name || (log.changed_by ? `#${log.changed_by}` : 'Hệ thống')}</td>
-                  </tr>
-                ))}</tbody>
-              </table>
-            </div>
-          )}
-        </section>
-      )}
       {!data ? <p className="muted">Đang tải...</p> : (
         <div className="scroll">
           <table className="table">
@@ -336,6 +314,28 @@ function Products() {
         </form>
       )}
       {!form && msg && <p className="err">{msg}</p>}
+      {stockLogs && (
+        <section className="admin-form">
+          <div className="row">
+            <h3>Lịch sử kho: {stockLogs.product.name}</h3>
+            <button type="button" className="link" onClick={() => setStockLogs(null)}>Đóng</button>
+          </div>
+          {!stockLogs.logs.length ? <p className="muted">Chưa có lịch sử điều chỉnh kho.</p> : (
+            <div className="scroll">
+              <table className="table">
+                <thead><tr><th>Thời điểm</th><th>Biến động</th><th>Tồn trước</th><th>Tồn sau</th><th>Lý do</th><th>Người thực hiện</th></tr></thead>
+                <tbody>{stockLogs.logs.map((log) => (
+                  <tr key={log.id}>
+                    <td>{log.created_at}</td><td>{log.change > 0 ? '+' : ''}{log.change}</td>
+                    <td>{log.stock_before ?? '—'}</td><td>{log.stock_after ?? '—'}</td>
+                    <td>{log.reason}</td><td>{log.changed_by_name || (log.changed_by ? `#${log.changed_by}` : 'Hệ thống')}</td>
+                  </tr>
+                ))}</tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
       {!data ? <p className="muted">Đang tải...</p> : (
         <div className="scroll">
           <table className="table">
