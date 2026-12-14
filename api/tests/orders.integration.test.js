@@ -13,6 +13,7 @@ const db = require('../db');
 const { sign } = require('../middleware/auth');
 const adminId = Number(db.prepare("INSERT INTO users (name, email, password_hash, role) VALUES ('Test Admin', 'admin@test.invalid', 'unused', 'admin')").run().lastInsertRowid);
 const productId = Number(db.prepare("INSERT INTO products (name, slug, price, stock, is_active) VALUES ('Test Product', 'test-product', 100, 10, 1)").run().lastInsertRowid);
+const ocopProductId = Number(db.prepare("INSERT INTO products (name, slug, price, stock, is_active, ocop_stars) VALUES ('OCOP Product', 'ocop-product', 150, 5, 1, 3)").run().lastInsertRowid);
 const token = sign({ id: adminId, role: 'admin' });
 
 const app = express();
@@ -38,7 +39,7 @@ const customer = { customer_name: 'Integration Buyer', phone: '0901234567', addr
 const guestHeaders = { 'Idempotency-Key': 'integration-order-key-0001', 'X-Guest-Id': 'guest-identity-123456' };
 const adminHeaders = { Authorization: `Bearer ${token}` };
 
-test('idempotency replays the same order without deducting stock twice', async () => {
+test('product listing can filter only active OCOP-certified products', async () => {\n  const all = await request('/products?limit=100');\n  assert.equal(all.status, 200);\n  assert.ok(all.data.items.some((product) => product.id === productId));\n  const filtered = await request('/products?ocop=1&limit=100');\n  assert.equal(filtered.status, 200);\n  assert.ok(filtered.data.items.length > 0);\n  assert.ok(filtered.data.items.every((product) => product.ocop_stars >= 1 && product.ocop_stars <= 5));\n  assert.ok(filtered.data.items.some((product) => product.id === ocopProductId));\n  assert.ok(!filtered.data.items.some((product) => product.id === productId));\n  assert.equal(filtered.data.total, filtered.data.items.length);\n});\n\ntest('idempotency replays the same order without deducting stock twice', async () => {
   const first = await request('/orders', { method: 'POST', body: customer, headers: guestHeaders });
   assert.equal(first.status, 201);
   assert.equal(db.prepare('SELECT stock FROM products WHERE id = ?').get(productId).stock, 8);
