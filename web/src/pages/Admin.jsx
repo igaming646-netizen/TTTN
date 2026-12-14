@@ -170,10 +170,11 @@ function Products() {
       category_id: form.category_id ? Number(form.category_id) : null,
       price: Number(form.price),
       sale_price: form.sale_price === '' ? null : Number(form.sale_price),
-      unit: form.unit.trim(), stock: Number(form.stock), brand: form.brand.trim(),
+      unit: form.unit.trim(), brand: form.brand.trim(),
       origin: form.origin.trim(), producer: form.producer.trim(), ocop_stars: Number(form.ocop_stars),
       story: form.story.trim(), is_active: form.is_active,
     };
+    if (!form.id) body.stock = Number(form.stock);
     try {
       const payload = new FormData();
       Object.entries(body).forEach(([key, value]) => {
@@ -196,6 +197,26 @@ function Products() {
     const toggle = async (p) => {
     try { await api(`/products/${p.id}`, { method: 'PUT', body: { is_active: !p.is_active } }); reload(); }
     catch (err) { setMsg(err.message); }
+  };
+
+  const adjustStock = async (p) => {
+    const rawDelta = window.prompt(`Điều chỉnh tồn kho cho "${p.name}". Nhập số dương để tăng, số âm để giảm:`, '1');
+    if (rawDelta == null) return;
+    const delta = Number(rawDelta);
+    if (!Number.isSafeInteger(delta) || delta === 0) {
+      setMsg('Số lượng điều chỉnh phải là số nguyên khác 0.');
+      return;
+    }
+    const reason = window.prompt('Lý do điều chỉnh tồn kho:');
+    if (reason == null || !reason.trim()) return;
+    setMsg('');
+    try {
+      await api(`/products/${p.id}/stock`, {
+        method: 'PATCH',
+        body: { delta, reason: reason.trim() },
+      });
+      reload();
+    } catch (err) { setMsg(err.message); }
   };
 
   const del = async (p) => {
@@ -238,7 +259,10 @@ function Products() {
             </div>
             <div className="two">
               <label>Đơn vị bán<input required placeholder="kg, chai, hộp..." value={form.unit} onChange={set('unit')} /></label>
-              <label>Số lượng tồn kho<input required type="number" min="0" step="1" value={form.stock} onChange={set('stock')} /></label>
+              <label>Số lượng tồn kho
+                <input type="number" min="0" step="1" value={form.stock} readOnly={!!form.id} onChange={set('stock')} />
+                {form.id && <small>Không chỉnh tồn kho tại đây. Dùng chức năng “Điều chỉnh kho” trong danh sách để lưu nhật ký.</small>}
+              </label>
             </div>
           </section>
           <section className="editor-section">
@@ -296,6 +320,7 @@ function Products() {
                   <td>{p.is_active ? 'Đang bán' : 'Đã ẩn'}</td>
                   <td className="actions">
                     <button className="link" onClick={() => edit(p)}>Sửa</button>
+                    <button className="link" onClick={() => adjustStock(p)}>Điều chỉnh kho</button>
                     <button className="link" onClick={() => toggle(p)}>{p.is_active ? 'Ẩn' : 'Hiện'}</button>
                     <button className="link" onClick={() => del(p)}>Xóa</button>
                   </td>
