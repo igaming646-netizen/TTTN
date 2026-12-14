@@ -77,7 +77,7 @@ const normalize = (data) => {
   if (b.is_active !== undefined) {
     if ([true, 1, 'true', '1'].includes(b.is_active)) b.is_active = true;
     else if ([false, 0, 'false', '0'].includes(b.is_active)) b.is_active = false;
-    else b.is_active = null;
+    else b.is_active = 'invalid';
   }
 
   return b;
@@ -143,7 +143,7 @@ const validate = (b) => {
       return `Trường ${field} phải là văn bản tối đa ${maxLength} ký tự`;
     }
   }
-  if (b.is_active != null && typeof b.is_active !== 'boolean') {
+  if (b.is_active !== undefined && typeof b.is_active !== 'boolean') {
     return 'Trạng thái hiển thị không hợp lệ';
   }
   if (b.sale_price != null &&
