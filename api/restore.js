@@ -3,7 +3,7 @@ const path = require('path');
 const Database = require('better-sqlite3');
 
 const src = process.argv[2] ? path.resolve(process.argv[2]) : '';
-const dest = path.join(__dirname, 'store.db');
+const dest = path.resolve(process.env.DB_PATH || path.join(__dirname, 'store.db'));
 
 if (!src) { console.error('Usage: node restore.js <backup-file>'); process.exit(1); }
 if (!fs.existsSync(src) || !fs.statSync(src).isFile()) { console.error('Backup file not found:', src); process.exit(1); }
@@ -39,6 +39,7 @@ try {
     const current = new Database(safety, { readonly: true });
     try {
       if (current.pragma('integrity_check', { simple: true }) !== 'ok') throw new Error('Current database backup failed integrity_check');
+      if (current.pragma('foreign_key_check').length) throw new Error('Current database backup failed foreign_key_check');
     } finally { current.close(); }
   }
 
