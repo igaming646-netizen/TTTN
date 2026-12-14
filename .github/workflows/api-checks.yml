@@ -1,4 +1,4 @@
-name: API checks
+name: Project checks
 
 on:
   push:
@@ -21,9 +21,28 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: api/package-lock.json
-      - name: Install dependencies
+      - name: Install API dependencies
         run: npm ci
       - name: Run database tests
         run: npm test
       - name: Check API JavaScript syntax
         run: find . -name '*.js' -not -path './node_modules/*' -print0 | xargs -0 -n1 node --check
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install web dependencies
+        run: npm ci
+      - name: Build web app
+        run: npm run build
