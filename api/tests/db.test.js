@@ -37,6 +37,16 @@ test('order and order item triggers reject invalid monetary and quantity values'
   assert.throws(() => db.prepare("INSERT INTO order_items (order_id, name, qty, unit_price) VALUES (?, 'Item', 1, 1.5)").run(orderId), /order_items.unit_price must be a non-negative integer/);
 });
 
+test('database triggers reject monetary and stock values beyond JavaScript safe integers', () => {
+  const unsafe = Number.MAX_SAFE_INTEGER + 1;
+  assert.throws(() => db.prepare(
+    "INSERT INTO products (name, slug, price, stock) VALUES ('Unsafe price', 'unsafe-price', ?, 1)"
+  ).run(unsafe), /safe integer range/);
+  assert.throws(() => db.prepare(
+    "INSERT INTO products (name, slug, price, stock) VALUES ('Unsafe stock', 'unsafe-stock', 1, ?)"
+  ).run(unsafe), /safe integer range/);
+});
+
 test('idempotency rows require a valid SHA-256 request hash', () => {
   const orderId = db.prepare("INSERT INTO orders (customer_name, phone, address, total) VALUES ('Test', '0900000000', 'Test address', 0)").run().lastInsertRowid;
   assert.throws(() => db.prepare('INSERT INTO idempotency_keys (key, order_id, owner_key, request_hash) VALUES (?, ?, ?, ?)').run('bad-hash-key-0001', orderId, 'guest:test-guest-id-123456', 'invalid'), /idempotency request_hash is invalid/);
