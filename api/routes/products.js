@@ -125,18 +125,24 @@ router.post('/', requireAdmin, upload.single('image'), (req, res, next) => {
 
   try {
     const name = b.name.trim();
-    const info = db
-      .prepare(`INSERT INTO products (
+    const createProduct = db.transaction(() => {
+      const info = db.prepare(`INSERT INTO products (
         category_id, name, slug, description, price, sale_price, unit, stock,
         image, brand, origin, producer, ocop_stars, story
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-      .run(
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
         b.category_id, name, uniqueSlug(name), b.description ?? '', b.price,
         b.sale_price, b.unit ?? 'cái', b.stock, b.image ?? '', b.brand ?? '',
         b.origin ?? '', b.producer ?? '', b.ocop_stars, b.story ?? ''
       );
-
-    res.status(201).json(db.prepare('SELECT * FROM products WHERE id = ?').get(info.lastInsertRowid));
+      if (b.stock > 0) {
+        db.prepare(`INSERT INTO stock_logs
+          (product_id, change, reason, changed_by, stock_before, stock_after)
+          VALUES (?, ?, ?, ?, ?, ?)`).run(info.lastInsertRowid, b.stock, 'ton_kho_ban_dau', req.user.id, 0, b.stock);
+      }
+      return info.lastInsertRowid;
+    });
+    const productId = createProduct();
+    res.status(201).json(db.prepare('SELECT * FROM products WHERE id = ?').get(productId));
   } catch (error) {
     removeUploadedFile(req.file);
     next(error);
@@ -161,12 +167,12 @@ router.put('/:id', requireAdmin, upload.single('image'), (req, res, next) => {
   try {
     db.prepare(`UPDATE products SET
       category_id=?, name=?, slug=?, description=?, price=?, sale_price=?,
-      unit=?, stock=?, image=?, brand=?, origin=?, producer=?, ocop_stars=?,
+      unit=?, image=?, brand=?, origin=?, producer=?, ocop_stars=?,
       story=?, is_active=? WHERE id=?`)
       .run(
         b.category_id, b.name.trim(),
         b.name.trim() !== cur.name ? uniqueSlug(b.name.trim(), cur.id) : cur.slug,
-        b.description, b.price, b.sale_price, b.unit, b.stock, b.image,
+        b.description, b.price, b.sale_price, b.unit, b.image,
         b.brand, b.origin, b.producer, b.ocop_stars, b.story,
         b.is_active ? 1 : 0, cur.id
       );
@@ -179,13 +185,40 @@ router.put('/:id', requireAdmin, upload.single('image'), (req, res, next) => {
   }
 });
 
+// Điều chỉnh tồn kho riêng biệt, tránh ghi đè khi cập nhật thông tin sản phẩm.
+const adjustStock = db.transaction((productId, delta, reason, changedBy) => {
+  const product = db.prepare('SELECT id, stock FROM products WHERE id = ?').get(productId);
+  if (!product) throw httpError(404, 'Không tìm thấy sản phẩm');
+  const stockAfter = product.stock + delta;
+  if (!Number.isSafeInteger(stockAfter) || stockAfter < 0) throw httpError(409, `Không thể điều chỉnh kho: tồn hiện tại là ${product.stock}`);
+  db.prepare('UPDATE products SET stock = ? WHERE id = ?').run(stockAfter, product.id);
+  db.prepare(`INSERT INTO stock_logs (product_id, change, reason, changed_by, stock_before, stock_after) VALUES (?, ?, ?, ?, ?, ?)`).run(product.id, delta, reason, changedBy, product.stock, stockAfter);
+  return db.prepare('SELECT id, name, stock FROM products WHERE id = ?').get(product.id);
+});
+
+router.patch('/:id/stock', requireAdmin, (req, res, next) => {
+  const delta = Number(req.body?.delta);
+  const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim() : '';
+  if (!Number.isSafeInteger(delta) || delta === 0) return next(httpError(400, 'Số lượng điều chỉnh phải là số nguyên khác 0'));
+  if (!reason || reason.length > 250) return next(httpError(400, 'Lý do điều chỉnh là bắt buộc và tối đa 250 ký tự'));
+  try { res.json(adjustStock(req.params.id, delta, reason, req.user.id)); }
+  catch (error) { next(error); }
+});
+
+router.get('/:id/stock-logs', requireAdmin, (req, res, next) => {
+  const product = db.prepare('SELECT id FROM products WHERE id = ?').get(req.params.id);
+  if (!product) return next(httpError(404, 'Không tìm thấy sản phẩm'));
+  const logs = db.prepare(`SELECT l.*, u.name AS changed_by_name FROM stock_logs l LEFT JOIN users u ON u.id = l.changed_by WHERE l.product_id = ? ORDER BY l.id DESC LIMIT 200`).all(product.id);
+  res.json(logs);
+});
 // Xóa hẳn nếu sản phẩm chưa từng xuất hiện trong đơn hàng; nếu đã có lịch sử thì chỉ ẩn.
 router.delete('/:id', requireAdmin, (req, res, next) => {
   const p = db.prepare('SELECT * FROM products WHERE id = ?').get(req.params.id);
   if (!p) return next(httpError(404, 'Không tìm thấy sản phẩm'));
 
   const usedInOrder = db.prepare('SELECT 1 FROM order_items WHERE product_id = ? LIMIT 1').get(p.id);
-  if (usedInOrder) {
+  const hasStockHistory = db.prepare('SELECT 1 FROM stock_logs WHERE product_id = ? LIMIT 1').get(p.id);
+  if (usedInOrder || hasStockHistory) {
     db.prepare('UPDATE products SET is_active = 0 WHERE id = ?').run(p.id);
     return res.json({
       deleted: false,
