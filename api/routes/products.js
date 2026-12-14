@@ -19,6 +19,36 @@ const removeUploadedFile = (file) => {
   if (file?.path) fs.promises.unlink(file.path).catch(() => {});
 };
 
+// Không tin MIME do trình duyệt khai báo; xác minh chữ ký file sau khi upload.
+const validateUploadedImage = (req, _res, next) => {
+  if (!req.file) return next();
+
+  let fd;
+  try {
+    const header = Buffer.alloc(12);
+    fd = fs.openSync(req.file.path, 'r');
+    const bytesRead = fs.readSync(fd, header, 0, header.length, 0);
+    const bytes = header.subarray(0, bytesRead);
+    const isJpeg = bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+    const isPng = bytes.length >= 8 && bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+    const isGif = bytes.length >= 6 && ['GIF87a', 'GIF89a'].includes(bytes.toString('ascii', 0, 6));
+    const isWebp = bytes.length >= 12 && bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP';
+
+    if (!isJpeg && !isPng && !isGif && !isWebp) {
+      removeUploadedFile(req.file);
+      req.file = undefined;
+      return next(httpError(400, 'Nội dung tệp không phải ảnh JPG, PNG, WEBP hoặc GIF hợp lệ'));
+    }
+    next();
+  } catch (error) {
+    removeUploadedFile(req.file);
+    req.file = undefined;
+    next(httpError(400, 'Không thể xác minh tệp ảnh tải lên'));
+  } finally {
+    if (fd !== undefined) fs.closeSync(fd);
+  }
+};
+
 // Chỉ xóa file thuộc thư mục upload sản phẩm; không xóa URL bên ngoài.
 const removeLocalImage = (image) => {
   if (typeof image !== 'string' || !image.startsWith('/uploads/products/')) return;
@@ -114,7 +144,7 @@ const uniqueSlug = (name, excludeId = 0) => {
   return slug;
 };
 
-router.post('/', requireAdmin, upload.single('image'), (req, res, next) => {
+router.post('/', requireAdmin, upload.single('image'), validateUploadedImage, (req, res, next) => {
   const b = normalize(req.body || {});
   if (req.file) b.image = `/uploads/products/${req.file.filename}`;
   const err = validate(b);
@@ -149,7 +179,7 @@ router.post('/', requireAdmin, upload.single('image'), (req, res, next) => {
   }
 });
 
-router.put('/:id', requireAdmin, upload.single('image'), (req, res, next) => {
+router.put('/:id', requireAdmin, upload.single('image'), validateUploadedImage, (req, res, next) => {
   const cur = db.prepare('SELECT * FROM products WHERE id = ?').get(req.params.id);
   if (!cur) {
     removeUploadedFile(req.file);
