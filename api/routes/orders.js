@@ -45,6 +45,9 @@ const createOrder = db.transaction((userId, customer, items, idempotencyKey, own
   });
 
   const total = lines.reduce((sum, line) => sum + line.qty * line.unit_price, 0);
+  if (!Number.isSafeInteger(total)) {
+    throw httpError(400, 'Tổng tiền đơn hàng vượt giới hạn an toàn');
+  }
   const { lastInsertRowid: id } = db
     .prepare('INSERT INTO orders (user_id, customer_name, phone, address, total) VALUES (?, ?, ?, ?, ?)')
     .run(userId, customer.customer_name, customer.phone, customer.address, total);
@@ -82,6 +85,9 @@ const changeStatus = db.transaction((id, next, changedBy) => {
         const current = db.prepare('SELECT stock FROM products WHERE id = ?').get(item.product_id);
         if (!current) throw httpError(409, 'Không thể hoàn kho vì sản phẩm không còn tồn tại');
         const stockAfter = current.stock + item.qty;
+        if (!Number.isSafeInteger(stockAfter)) {
+          throw httpError(409, 'Không thể hoàn kho vì số lượng tồn vượt giới hạn an toàn');
+        }
         db.prepare('UPDATE products SET stock = ? WHERE id = ?').run(stockAfter, item.product_id);
         logStock.run(item.product_id, item.qty, 'huy_don', id, changedBy, current.stock, stockAfter);
       });
@@ -90,17 +96,23 @@ const changeStatus = db.transaction((id, next, changedBy) => {
 });
 
 router.post('/', orderLimiter, optionalAuth, (req, res, next) => {
+  const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body)
+    ? req.body
+    : {};
   const customer = {
-    customer_name: typeof req.body.customer_name === 'string' ? req.body.customer_name.trim() : '',
-    phone: typeof req.body.phone === 'string' ? req.body.phone.trim() : '',
-    address: typeof req.body.address === 'string' ? req.body.address.trim() : '',
+    customer_name: typeof body.customer_name === 'string' ? body.customer_name.trim() : '',
+    phone: typeof body.phone === 'string' ? body.phone.trim() : '',
+    address: typeof body.address === 'string' ? body.address.trim() : '',
   };
-  const { items } = req.body;
+  const { items } = body;
 
-  if (!customer.customer_name || !customer.address || !PHONE_RE.test(customer.phone))
-    return next(httpError(400, 'Thiếu tên, địa chỉ hoặc số điện thoại không hợp lệ'));
+  if (!customer.customer_name || customer.customer_name.length > 120 ||
+      !customer.address || customer.address.length > 500 || !PHONE_RE.test(customer.phone))
+    return next(httpError(400, 'Tên tối đa 120 ký tự, địa chỉ tối đa 500 ký tự và số điện thoại phải hợp lệ'));
   if (!Array.isArray(items) || !items.length)
     return next(httpError(400, 'Giỏ hàng trống'));
+  if (items.length > 100)
+    return next(httpError(400, 'Mỗi đơn hàng không được có quá 100 dòng sản phẩm'));
 
   const idempotencyKey = req.get('Idempotency-Key');
   if (!idempotencyKey || !IDEMPOTENCY_KEY_RE.test(idempotencyKey))
@@ -120,7 +132,7 @@ router.post('/', orderLimiter, optionalAuth, (req, res, next) => {
   for (const item of items) {
     const productId = Number(item.product_id);
     const qty = Number(item.qty);
-    if (!Number.isInteger(productId) || productId < 1 || !Number.isInteger(qty) || qty < 1)
+    if (!Number.isSafeInteger(productId) || productId < 1 || !Number.isSafeInteger(qty) || qty < 1)
       return next(httpError(400, 'Sản phẩm hoặc số lượng không hợp lệ'));
     const mergedQty = (merged.get(productId) || 0) + qty;
     if (mergedQty > 999)
@@ -185,7 +197,10 @@ router.get('/:id', requireAuth, (req, res, next) => {
 
 router.patch('/:id/status', requireAdmin, (req, res, next) => {
   try {
-    changeStatus(req.params.id, req.body.status, req.user.id);
+    const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body)
+      ? req.body
+      : {};
+    changeStatus(req.params.id, body.status, req.user.id);
     res.json(withItems(db.prepare('SELECT * FROM orders WHERE id = ?').get(req.params.id)));
   } catch (error) {
     next(error);
