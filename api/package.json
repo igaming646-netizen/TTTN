@@ -6,7 +6,8 @@
     "start": "node index.js",
     "seed": "node seed.js",
     "backup": "node backup.js",
-    "restore": "node restore.js"
+    "restore": "node restore.js",
+    "test": "node --test"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
