@@ -4,7 +4,7 @@
   "main": "index.js",
   "scripts": {
     "start": "node index.js",
-    "seed": "node seed.js",
+    "seed": "node seed-guard.js",
     "backup": "node backup.js",
     "restore": "node restore.js",
     "test": "node --test"
