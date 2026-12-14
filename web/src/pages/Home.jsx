@@ -11,6 +11,7 @@ export default function Home() {
   const [error, setError] = useState('');
   const q = sp.get('q') || '';
   const category = sp.get('category') || '';
+  const onlyOcop = sp.get('ocop') === '1';
   const sort = sp.get('sort') || 'newest';
   const page = Number(sp.get('page')) || 1;
 
@@ -26,7 +27,7 @@ export default function Home() {
     let alive = true;
     setLoading(true);
     setError('');
-    const qs = new URLSearchParams({ sort, page, limit: 12, ...(q && { q }), ...(category && { category }) });
+    const qs = new URLSearchParams({ sort, page, limit: 12, ...(q && { q }), ...(category && { category }), ...(onlyOcop && { ocop: '1' }) });
     api(`/products?${qs}`)
       .then((d) => alive && setData(d))
       .catch((e) => alive && setError(e.message))
@@ -54,6 +55,7 @@ export default function Home() {
       </div>
       <div className="chips">
         <button className={!category ? 'on' : ''} onClick={() => set({ category: '' })}>Tất cả</button>
+        <button className={onlyOcop ? 'on' : ''} aria-pressed={onlyOcop} onClick={() => set({ ocop: onlyOcop ? '' : '1' })}>Sản phẩm OCOP</button>
         {cats.map((c) => (
           <button key={c.id} className={category === c.slug ? 'on' : ''} onClick={() => set({ category: c.slug })}>
             {c.name}
@@ -61,7 +63,7 @@ export default function Home() {
         ))}
       </div>
       <div className="section-heading" id="products" style={{ marginTop: 22 }}>
-        <div><h2>{q ? 'Kết quả tìm kiếm' : 'Sản phẩm nổi bật'}</h2><p>{q ? `Kết quả cho "${q}"` : 'Những sản phẩm đặc sắc từ các vùng miền'}</p></div>
+        <div><h2>{onlyOcop ? 'Sản phẩm OCOP' : q ? 'Kết quả tìm kiếm' : 'Sản phẩm nổi bật'}</h2><p>{q ? `Kết quả cho "${q}"` : 'Những sản phẩm đặc sắc từ các vùng miền'}</p></div>
       </div>
       <div className="toolbar">
         <span>{data.items.length ? `${data.items.length} sản phẩm trên trang` : 'Danh sách sản phẩm'}</span>
