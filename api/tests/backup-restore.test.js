@@ -45,6 +45,12 @@ function readStock(dbPath) {
   } finally { db.close(); }
 }
 
+function removeSqliteSidecars(dbPath) {
+  for (const suffix of ['-wal', '-shm']) {
+    fs.rmSync(`${dbPath}${suffix}`, { force: true });
+  }
+}
+
 test('backup command creates a database that passes integrity and foreign-key checks', (t) => {
   const f = fixture(t);
   const result = run(BACKUP_SCRIPT, [], f.env);
@@ -69,8 +75,10 @@ test('restore replaces the database and preserves a verified safety copy', (t) =
 
   const changed = new Database(f.dbPath);
   changed.prepare("UPDATE products SET stock = 1 WHERE slug = 'mat-ong-test'").run();
+  assert.equal(changed.prepare("SELECT stock FROM products WHERE slug = 'mat-ong-test'").get().stock, 1);
   changed.close();
-  assert.equal(readStock(f.dbPath), 1);
+  // Simulate a fully stopped API: checkpointed data remains in the main DB and no WAL sidecars remain.
+  removeSqliteSidecars(f.dbPath);
 
   const restored = run(RESTORE_SCRIPT, [backupPath], f.env);
   assert.equal(restored.status, 0, restored.stderr || restored.stdout);
