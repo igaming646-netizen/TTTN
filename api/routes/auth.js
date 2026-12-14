@@ -5,7 +5,7 @@ const { sign } = require('../middleware/auth');
 const { authLimiter } = require('../middleware/rateLimit');
 const { httpError } = require('../utils');
 
-const EMAIL_RE = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const normalizeEmail = (value) => value.trim().toLowerCase();
 
 router.use(authLimiter);
