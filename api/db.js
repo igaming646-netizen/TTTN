@@ -58,6 +58,9 @@ CREATE TABLE IF NOT EXISTS order_items (
 );
 CREATE INDEX IF NOT EXISTS idx_products_category ON products(category_id);
 CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id);
+CREATE INDEX IF NOT EXISTS idx_orders_status ON orders(status);
+CREATE INDEX IF NOT EXISTS idx_order_items_order_product ON order_items(order_id, product_id);
+CREATE INDEX IF NOT EXISTS idx_stock_logs_product_created ON stock_logs(product_id, created_at DESC);
 
 -- Chống tạo đơn trùng: khóa gắn với chủ sở hữu và hash nội dung yêu cầu.
 CREATE TABLE IF NOT EXISTS idempotency_keys (
@@ -179,7 +182,7 @@ BEFORE INSERT ON categories WHEN NEW.parent_id IS NOT NULL BEGIN
   SELECT CASE WHEN EXISTS (
     WITH RECURSIVE descendants(id) AS (
       SELECT NEW.id
-      UNION ALL
+      UNION
       SELECT c.id FROM categories c JOIN descendants d ON c.parent_id = d.id
     )
     SELECT 1 FROM descendants WHERE id = NEW.parent_id
@@ -192,7 +195,7 @@ BEFORE UPDATE OF parent_id ON categories WHEN NEW.parent_id IS NOT NULL BEGIN
   SELECT CASE WHEN EXISTS (
     WITH RECURSIVE descendants(id) AS (
       SELECT NEW.id
-      UNION ALL
+      UNION
       SELECT c.id FROM categories c JOIN descendants d ON c.parent_id = d.id
     )
     SELECT 1 FROM descendants WHERE id = NEW.parent_id
@@ -201,6 +204,13 @@ END;
 
 CREATE TRIGGER IF NOT EXISTS validate_idempotency_insert
 BEFORE INSERT ON idempotency_keys BEGIN
+  SELECT CASE WHEN NEW.owner_key IS NULL OR length(NEW.owner_key) = 0
+    THEN RAISE(ABORT, 'idempotency owner_key is required') END;
+  SELECT CASE WHEN NEW.request_hash IS NULL OR length(NEW.request_hash) != 64
+    THEN RAISE(ABORT, 'idempotency request_hash is invalid') END;
+END;
+CREATE TRIGGER IF NOT EXISTS validate_idempotency_update
+BEFORE UPDATE OF owner_key, request_hash ON idempotency_keys BEGIN
   SELECT CASE WHEN NEW.owner_key IS NULL OR length(NEW.owner_key) = 0
     THEN RAISE(ABORT, 'idempotency owner_key is required') END;
   SELECT CASE WHEN NEW.request_hash IS NULL OR length(NEW.request_hash) != 64
