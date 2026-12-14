@@ -23,7 +23,7 @@ router.post('/register', (req, res, next) => {
   }
 
   const email = normalizeEmail(emailInput);
-  if (db.prepare('SELECT 1 FROM users WHERE email = ?').get(email)) {
+  if (db.prepare('SELECT 1 FROM users WHERE lower(email) = ?').get(email)) {
     return next(httpError(409, 'Email đã tồn tại'));
   }
 
@@ -51,7 +51,7 @@ router.post('/login', (req, res, next) => {
   }
 
   const email = normalizeEmail(emailInput);
-  const u = db.prepare('SELECT * FROM users WHERE email = ?').get(email);
+  const u = db.prepare('SELECT * FROM users WHERE lower(email) = ?').get(email);
   if (!u || !bcrypt.compareSync(password, u.password_hash)) {
     return next(httpError(401, 'Sai email hoặc mật khẩu'));
   }
