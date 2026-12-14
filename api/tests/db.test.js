@@ -16,7 +16,7 @@ test('schema initializes and stock log index exists', () => {
 });
 
 test('product triggers reject fractional stock, invalid OCOP stars and invalid active state', () => {
-  assert.throws(() => db.prepare("INSERT INTO products (name, slug, price, stock) VALUES ('Fractional', 'fractional-stock', 100, 1.5)").run(), /products.stock must be an integer/);
+  assert.throws(() => db.prepare("INSERT INTO products (name, slug, price, stock) VALUES ('Fractional', 'fractional-stock', 100, 1.5)").run(), /products.stock must be a non-negative integer/);
   assert.throws(() => db.prepare("INSERT INTO products (name, slug, price, stock, ocop_stars) VALUES ('Fractional star', 'fractional-star', 100, 1, 3.5)").run(), /products.ocop_stars must be an integer/);
   assert.throws(() => db.prepare("INSERT INTO products (name, slug, price, stock, is_active) VALUES ('Bad active', 'bad-active', 100, 1, 2)").run(), /products.is_active must be 0 or 1/);
   assert.throws(() => db.prepare("INSERT INTO products (name, slug, price, stock, sale_price) VALUES ('Bad sale', 'bad-sale', 100, 1, 150)").run());
