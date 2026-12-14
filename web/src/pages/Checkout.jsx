@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 
-// randomUUID() chỉ có trên secure context ở một số trình duyệt.
-// Khi truy cập bằng IP LAN qua HTTP, dùng getRandomValues() làm phương án dự phòng.
+// randomUUID() không có trên một số trình duyệt/HTTP LAN; dùng getRandomValues() dự phòng.
 function createIdempotencyKey() {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return crypto.randomUUID();
@@ -23,6 +22,36 @@ function createIdempotencyKey() {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
+function getGuestId() {
+  const storageKey = 'ocop.guest-id';
+  try {
+    let id = localStorage.getItem(storageKey);
+    if (!id) {
+      id = createIdempotencyKey();
+      localStorage.setItem(storageKey, id);
+    }
+    return id;
+  } catch {
+    return createIdempotencyKey();
+  }
+}
+
+// Giữ nguyên khóa khi tải lại trang/gửi lại cùng nội dung; đổi khóa nếu payload đổi.
+function getPendingIdempotencyKey(signature) {
+  const storageKey = 'ocop.pending-checkout';
+  try {
+    const pending = JSON.parse(sessionStorage.getItem(storageKey) || 'null');
+    if (pending?.signature === signature && typeof pending.key === 'string') {
+      return pending.key;
+    }
+    const next = { key: createIdempotencyKey(), signature };
+    sessionStorage.setItem(storageKey, JSON.stringify(next));
+    return next.key;
+  } catch {
+    return createIdempotencyKey();
+  }
+}
+
 import { api, money } from '../api';
 import { useAuth, useCart } from '../store';
 
@@ -33,7 +62,6 @@ export default function Checkout() {
   const [f, setF] = useState({ customer_name: user?.name || '', phone: '', address: '' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [idempotencyKey] = useState(createIdempotencyKey);
 
   if (!items.length) return <Navigate to="/cart" replace />;
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
@@ -43,12 +71,29 @@ export default function Checkout() {
     if (busy) return;
     setBusy(true);
     setError('');
+
+    const guestId = user ? null : getGuestId();
+    const payload = {
+      customer_name: f.customer_name.trim(),
+      phone: f.phone.trim(),
+      address: f.address.trim(),
+      items: items
+        .map((item) => ({ product_id: item.id, qty: item.qty }))
+        .sort((a, b) => a.product_id - b.product_id),
+    };
+    const owner = user ? `user:${user.id}` : `guest:${guestId}`;
+    const idempotencyKey = getPendingIdempotencyKey(JSON.stringify({ owner, ...payload }));
+
     try {
       const order = await api('/orders', {
         method: 'POST',
-        headers: { 'Idempotency-Key': idempotencyKey },
-        body: { ...f, items: items.map((i) => ({ product_id: i.id, qty: i.qty })) },
+        headers: {
+          'Idempotency-Key': idempotencyKey,
+          ...(guestId && { 'X-Guest-Id': guestId }),
+        },
+        body: payload,
       });
+      try { sessionStorage.removeItem('ocop.pending-checkout'); } catch {}
       clear();
       nav('/order-success', { state: { order }, replace: true });
     } catch (err) {
