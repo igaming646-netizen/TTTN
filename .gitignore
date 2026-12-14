@@ -1,0 +1,3 @@
+# Uploaded product images are stored locally and should not be committed.
+/api/uploads/products/*
+!/api/uploads/products/.gitkeep
