@@ -5,7 +5,7 @@ const { requireAuth, requireAdmin, optionalAuth } = require('../middleware/auth'
 const { orderLimiter } = require('../middleware/rateLimit');
 const { httpError } = require('../utils');
 
-const PHONE_RE = /^(0|\\+84)\\d{9,10}$/;
+const PHONE_RE = /^(0|\+84)\d{9,10}$/;
 const IDEMPOTENCY_KEY_RE = /^[A-Za-z0-9._:-]{16,128}$/;
 const GUEST_ID_RE = /^[A-Za-z0-9_-]{16,128}$/;
 const TRANSITIONS = {
