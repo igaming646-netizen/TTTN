@@ -176,6 +176,38 @@ BEFORE UPDATE OF qty, unit_price ON order_items BEGIN
     THEN RAISE(ABORT, 'order_items.unit_price must be a non-negative integer') END;
 END;
 
+-- Giữ các giá trị tiền/tồn kho trong miền số nguyên an toàn của JavaScript.
+CREATE TRIGGER IF NOT EXISTS validate_safe_integer_ranges_products_insert
+BEFORE INSERT ON products BEGIN
+  SELECT CASE WHEN NEW.price > 9007199254740991 OR NEW.stock > 9007199254740991
+    THEN RAISE(ABORT, 'products price/stock exceeds safe integer range') END;
+  SELECT CASE WHEN NEW.sale_price IS NOT NULL AND NEW.sale_price > 9007199254740991
+    THEN RAISE(ABORT, 'products.sale_price exceeds safe integer range') END;
+END;
+CREATE TRIGGER IF NOT EXISTS validate_safe_integer_ranges_products_update
+BEFORE UPDATE OF price, sale_price, stock ON products BEGIN
+  SELECT CASE WHEN NEW.price > 9007199254740991 OR NEW.stock > 9007199254740991
+    THEN RAISE(ABORT, 'products price/stock exceeds safe integer range') END;
+  SELECT CASE WHEN NEW.sale_price IS NOT NULL AND NEW.sale_price > 9007199254740991
+    THEN RAISE(ABORT, 'products.sale_price exceeds safe integer range') END;
+END;
+CREATE TRIGGER IF NOT EXISTS validate_safe_integer_ranges_orders_insert
+BEFORE INSERT ON orders WHEN NEW.total > 9007199254740991 BEGIN
+  SELECT RAISE(ABORT, 'orders.total exceeds safe integer range');
+END;
+CREATE TRIGGER IF NOT EXISTS validate_safe_integer_ranges_orders_update
+BEFORE UPDATE OF total ON orders WHEN NEW.total > 9007199254740991 BEGIN
+  SELECT RAISE(ABORT, 'orders.total exceeds safe integer range');
+END;
+CREATE TRIGGER IF NOT EXISTS validate_safe_integer_ranges_order_items_insert
+BEFORE INSERT ON order_items WHEN NEW.unit_price > 9007199254740991 BEGIN
+  SELECT RAISE(ABORT, 'order_items.unit_price exceeds safe integer range');
+END;
+CREATE TRIGGER IF NOT EXISTS validate_safe_integer_ranges_order_items_update
+BEFORE UPDATE OF unit_price ON order_items WHEN NEW.unit_price > 9007199254740991 BEGIN
+  SELECT RAISE(ABORT, 'order_items.unit_price exceeds safe integer range');
+END;
+
 CREATE TRIGGER IF NOT EXISTS prevent_category_cycle_insert
 BEFORE INSERT ON categories WHEN NEW.parent_id IS NOT NULL BEGIN
   SELECT CASE WHEN NEW.parent_id = NEW.id
