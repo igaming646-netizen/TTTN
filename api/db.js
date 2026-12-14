@@ -75,9 +75,24 @@ CREATE TABLE IF NOT EXISTS stock_logs (
   change INTEGER NOT NULL,
   reason TEXT NOT NULL,
   order_id INTEGER REFERENCES orders(id),
+  changed_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  stock_before INTEGER,
+  stock_after INTEGER,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 `);
+
+// Bổ sung metadata cho nhật ký kho cũ mà không xóa lịch sử hiện có.
+const stockLogCols = db.prepare('PRAGMA table_info(stock_logs)').all().map((col) => col.name);
+if (!stockLogCols.includes('changed_by')) {
+  db.exec('ALTER TABLE stock_logs ADD COLUMN changed_by INTEGER REFERENCES users(id) ON DELETE SET NULL');
+}
+if (!stockLogCols.includes('stock_before')) {
+  db.exec('ALTER TABLE stock_logs ADD COLUMN stock_before INTEGER');
+}
+if (!stockLogCols.includes('stock_after')) {
+  db.exec('ALTER TABLE stock_logs ADD COLUMN stock_after INTEGER');
+}
 
 // Migration cộng thêm cột, không xóa hoặc thay đổi dữ liệu đơn hàng/khóa cũ.
 const idempotencyCols = db.prepare('PRAGMA table_info(idempotency_keys)').all().map((col) => col.name);
