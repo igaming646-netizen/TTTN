@@ -76,7 +76,7 @@ Tài khoản demo được tạo bởi seed:
 | Quản trị | `admin@shop.vn` | `admin123` |
 | Khách hàng | `khach@shop.vn` | `khach123` |
 
-Đây là thông tin đăng nhập phục vụ kiểm thử local בלבד. Không sử dụng các mật khẩu này khi triển khai thực tế.
+Đây là thông tin đăng nhập chỉ phục vụ kiểm thử local. Không sử dụng các mật khẩu này khi triển khai thực tế.
 
 Một số thông tin sản phẩm OCOP trong seed được ghi chú là dữ liệu minh họa, chưa được xác minh từ hồ sơ chính thức.
 
