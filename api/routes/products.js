@@ -223,7 +223,7 @@ router.delete('/:id', requireAdmin, (req, res, next) => {
     return res.json({
       deleted: false,
       hidden: true,
-      message: 'Sản phẩm đã từng được đặt hàng nên không thể xóa hẳn — đã chuyển sang "Đã ẩn" để giữ nguyên lịch sử đơn hàng.',
+      message: 'Sản phẩm đã có lịch sử đơn hàng hoặc biến động kho nên không thể xóa hẳn — đã chuyển sang "Đã ẩn" để giữ nguyên lịch sử.',
     });
   }
 
