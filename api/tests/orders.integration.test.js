@@ -128,6 +128,23 @@ test('deleted accounts cannot continue using previously issued JWTs', async () =
   assert.equal(response.status, 401);
 });
 
+test('checkout rejects a product price changed since it was added to the cart', async () => {
+  const response = await request('/orders', {
+    method: 'POST',
+    body: {
+      ...customer,
+      items: [{ product_id: productId, qty: 1, expected_unit_price: 100 }],
+    },
+    headers: {
+      'Idempotency-Key': 'integration-price-change-key-0001',
+      'X-Guest-Id': 'guest-identity-123456',
+    },
+  });
+  assert.equal(response.status, 409);
+  assert.match(response.data.error, /giá sản phẩm đã thay đổi/i);
+  assert.equal(db.prepare('SELECT stock FROM products WHERE id = ?').get(productId).stock, 5);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM orders').get().n, 1);
+});
 test('cancelling an order restores stock once and records the admin', async () => {
   const cancelled = await request('/orders/1/status', {
     method: 'PATCH', body: { status: 'huy' }, headers: adminHeaders,
