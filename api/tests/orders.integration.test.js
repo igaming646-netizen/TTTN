@@ -158,6 +158,45 @@ test('simultaneous requests with the same key create one order', async () => {
   assert.equal(db.prepare('SELECT stock FROM products WHERE id = ?').get(productId).stock, 6);
 });
 
+test('empty or malformed order bodies return a client error instead of 500', async () => {
+  const response = await request('/orders', {
+    method: 'POST',
+    headers: guestHeaders,
+  });
+  assert.equal(response.status, 400);
+});
+
+test('order total overflow is rejected and stock deduction is rolled back', async () => {
+  const expensiveId = Number(db.prepare(
+    "INSERT INTO products (name, slug, price, stock, is_active) VALUES ('Expensive', 'expensive-safe-limit', ?, 2, 1)"
+  ).run(Number.MAX_SAFE_INTEGER).lastInsertRowid);
+  const response = await request('/orders', {
+    method: 'POST',
+    body: { ...customer, items: [{ product_id: expensiveId, qty: 2 }] },
+    headers: {
+      'Idempotency-Key': 'integration-overflow-key-0001',
+      'X-Guest-Id': 'guest-identity-123456',
+    },
+  });
+  assert.equal(response.status, 400);
+  assert.equal(db.prepare('SELECT stock FROM products WHERE id = ?').get(expensiveId).stock, 2);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM orders').get().n, 2);
+});
+
+test('product API rejects prices and stock outside the safe integer range', async () => {
+  const response = await request('/products', {
+    method: 'POST',
+    headers: adminHeaders,
+    body: {
+      name: 'Unsafe product',
+      price: Number.MAX_SAFE_INTEGER + 1,
+      stock: 1,
+      ocop_stars: 0,
+    },
+  });
+  assert.equal(response.status, 400);
+});
+
 test.after(async () => {
   await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   db.close();
