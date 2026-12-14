@@ -84,6 +84,7 @@ const normalize = (data) => {
 router.get('/', optionalAuth, (req, res) => {
   const { q, category, sort = 'newest' } = req.query;
   const showAll = req.query.all && req.user?.role === 'admin';
+  const onlyOcop = req.query.ocop === '1';
   const page = Math.max(1, parseInt(req.query.page) || 1);
   const limit = Math.min(100, Math.max(1, parseInt(req.query.limit) || 12));
 
@@ -98,6 +99,7 @@ router.get('/', optionalAuth, (req, res) => {
     where.push('c.slug = ?');
     params.push(category);
   }
+  if (onlyOcop) where.push('p.ocop_stars BETWEEN 1 AND 5');
 
   const w = where.length ? `WHERE ${where.join(' AND ')}` : '';
   const from = `FROM products p LEFT JOIN categories c ON c.id = p.category_id ${w}`;
