@@ -75,7 +75,9 @@ const normalize = (data) => {
     : Number(b.sale_price);
 
   if (b.is_active !== undefined) {
-    b.is_active = b.is_active === true || b.is_active === 1 || b.is_active === 'true' || b.is_active === '1';
+    if ([true, 1, 'true', '1'].includes(b.is_active)) b.is_active = true;
+    else if ([false, 0, 'false', '0'].includes(b.is_active)) b.is_active = false;
+    else b.is_active = null;
   }
 
   return b;
@@ -123,9 +125,27 @@ router.get('/:idOrSlug', (req, res, next) => {
 });
 
 const validate = (b) => {
-  if (!b.name?.trim() || b.name.trim().length > 180 ||
+  if (typeof b.name !== 'string' || !b.name.trim() || b.name.trim().length > 180 ||
       !Number.isSafeInteger(b.price) || b.price < 0)
-    return 'Tên tối đa 180 ký tự và giá phải là số nguyên không âm trong giới hạn an toàn';
+    return 'Tên phải là chuỗi tối đa 180 ký tự và giá phải là số nguyên không âm trong giới hạn an toàn';
+
+  const textLimits = {
+    description: 10000,
+    unit: 40,
+    image: 2048,
+    brand: 180,
+    origin: 180,
+    producer: 180,
+    story: 10000,
+  };
+  for (const [field, maxLength] of Object.entries(textLimits)) {
+    if (b[field] != null && (typeof b[field] !== 'string' || b[field].length > maxLength)) {
+      return `Trường ${field} phải là văn bản tối đa ${maxLength} ký tự`;
+    }
+  }
+  if (b.is_active != null && typeof b.is_active !== 'boolean') {
+    return 'Trạng thái hiển thị không hợp lệ';
+  }
   if (b.sale_price != null &&
       (!Number.isSafeInteger(b.sale_price) || b.sale_price < 0 || b.sale_price > b.price))
     return 'Giá khuyến mãi không hợp lệ';
