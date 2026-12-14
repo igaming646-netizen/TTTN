@@ -6,9 +6,14 @@ require('./db');
 // Nhận xét mục 3.5: CORS đang mở cho mọi nguồn → giới hạn theo origin của
 // giao diện (mặc định cổng dev Vite 5173), cấu hình qua biến môi trường
 // CORS_ORIGIN khi triển khai thật.
+if (process.env.NODE_ENV === 'production' && !process.env.CORS_ORIGIN?.trim()) {
+  throw new Error('Thiếu biến môi trường CORS_ORIGIN khi chạy ở production. Khai báo origin của frontend trước khi khởi động.');
+}
+
 const ALLOWED_ORIGINS = (process.env.CORS_ORIGIN || 'http://localhost:5173')
   .split(',')
-  .map(origin => origin.trim());
+  .map(origin => origin.trim())
+  .filter(Boolean);
 
 function isLocalNetworkOrigin(origin) {
   if (process.env.NODE_ENV === 'production') return false;
