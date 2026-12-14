@@ -33,7 +33,7 @@ export default function Home() {
       .catch((e) => alive && setError(e.message))
       .finally(() => alive && setLoading(false));
     return () => { alive = false; };
-  }, [q, category, sort, page]);
+  }, [q, category, onlyOcop, sort, page]);
 
   return (
     <>
@@ -54,7 +54,7 @@ export default function Home() {
         <div><h2>Khám phá danh mục</h2><p>Tìm sản phẩm theo nhóm đặc sản bạn yêu thích</p></div>
       </div>
       <div className="chips">
-        <button className={!category ? 'on' : ''} onClick={() => set({ category: '' })}>Tất cả</button>
+        <button className={!category && !onlyOcop ? 'on' : ''} onClick={() => set({ category: '' })}>Tất cả</button>
         <button className={onlyOcop ? 'on' : ''} aria-pressed={onlyOcop} onClick={() => set({ ocop: onlyOcop ? '' : '1' })}>Sản phẩm OCOP</button>
         {cats.map((c) => (
           <button key={c.id} className={category === c.slug ? 'on' : ''} onClick={() => set({ category: c.slug })}>
