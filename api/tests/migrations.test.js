@@ -130,3 +130,63 @@ test('legacy database migration preserves data and adds missing columns', (t) =>
     fs.rmSync(tempDir, { recursive: true, force: true });
   }
 });
+
+
+test('actual repository database migration preserves all existing rows', (t) => {
+  // This commit is the last revision that contains the project's tracked sample DB.
+  const legacyCommit = '85a73882ecaa05eab2fc9ce6ca12ad6100f02eb1';
+  const repoRoot = path.resolve(__dirname, '../..');
+  const extracted = spawnSync('git', ['show', `${legacyCommit}:api/store.db`], {
+    cwd: repoRoot,
+    encoding: null,
+    maxBuffer: 5 * 1024 * 1024
+  });
+
+  assert.equal(extracted.status, 0, `Could not extract historical database:\n${extracted.stderr?.toString() || ''}`);
+
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ocop-real-db-migration-'));
+  const dbPath = path.join(tempDir, 'store.db');
+  fs.writeFileSync(dbPath, extracted.stdout);
+
+  const snapshot = (database) => {
+    const tables = database.prepare(`
+      SELECT name FROM sqlite_master
+      WHERE type = 'table' AND name NOT LIKE 'sqlite_%'
+      ORDER BY name
+    `).all().map((row) => row.name);
+
+    return Object.fromEntries(tables.map((table) => [
+      table,
+      database.prepare(`SELECT * FROM "${table}" ORDER BY rowid`).all()
+    ]));
+  };
+
+  const beforeDb = new Database(dbPath, { readonly: true });
+  let before;
+  try {
+    before = snapshot(beforeDb);
+  } finally {
+    beforeDb.close();
+  }
+
+  const migration = spawnSync(process.execPath, ['-e', "require('./db').close()"], {
+    cwd: path.resolve(__dirname, '..'),
+    env: { ...process.env, DB_PATH: dbPath },
+    encoding: 'utf8'
+  });
+
+  assert.equal(migration.status, 0, `Migration of repository database failed:\n${migration.stderr || migration.stdout}`);
+
+  const migrated = new Database(dbPath, { readonly: true });
+  try {
+    const after = snapshot(migrated);
+    for (const [table, rows] of Object.entries(before)) {
+      assert.deepEqual(after[table], rows, `Existing rows in ${table} must remain unchanged`);
+    }
+    assert.equal(migrated.pragma('integrity_check', { simple: true }), 'ok');
+    assert.deepEqual(migrated.pragma('foreign_key_check'), []);
+  } finally {
+    migrated.close();
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  }
+});
