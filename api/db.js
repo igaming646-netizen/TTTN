@@ -59,14 +59,16 @@ CREATE TABLE IF NOT EXISTS order_items (
 CREATE INDEX IF NOT EXISTS idx_products_category ON products(category_id);
 CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id);
 
--- Chống tạo đơn trùng khi client gửi lại cùng yêu cầu (mục 3.4 nhận xét - T18)
+-- Chống tạo đơn trùng: khóa gắn với chủ sở hữu và hash nội dung yêu cầu.
 CREATE TABLE IF NOT EXISTS idempotency_keys (
   key TEXT PRIMARY KEY,
   order_id INTEGER NOT NULL REFERENCES orders(id),
+  owner_key TEXT NOT NULL,
+  request_hash TEXT NOT NULL,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
--- Nhật ký biến động kho (mục 3.3 nhận xét)
+-- Nhật ký biến động kho.
 CREATE TABLE IF NOT EXISTS stock_logs (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   product_id INTEGER NOT NULL REFERENCES products(id),
@@ -77,7 +79,16 @@ CREATE TABLE IF NOT EXISTS stock_logs (
 );
 `);
 
-const cols = db.prepare('PRAGMA table_info(products)').all().map((c) => c.name);
+// Migration cộng thêm cột, không xóa hoặc thay đổi dữ liệu đơn hàng/khóa cũ.
+const idempotencyCols = db.prepare('PRAGMA table_info(idempotency_keys)').all().map((col) => col.name);
+if (!idempotencyCols.includes('owner_key')) {
+  db.exec('ALTER TABLE idempotency_keys ADD COLUMN owner_key TEXT');
+}
+if (!idempotencyCols.includes('request_hash')) {
+  db.exec('ALTER TABLE idempotency_keys ADD COLUMN request_hash TEXT');
+}
+
+const cols = db.prepare('PRAGMA table_info(products)').all().map((col) => col.name);
 if (!cols.includes('origin')) db.exec("ALTER TABLE products ADD COLUMN origin TEXT DEFAULT ''");
 if (!cols.includes('producer')) db.exec("ALTER TABLE products ADD COLUMN producer TEXT DEFAULT ''");
 if (!cols.includes('ocop_stars'))
