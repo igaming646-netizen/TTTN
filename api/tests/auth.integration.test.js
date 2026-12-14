@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const express = require('express');
+const bcrypt = require('bcryptjs');
 
 const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ocop-auth-test-'));
 process.env.DB_PATH = path.join(tempDir, 'auth.db');
@@ -66,6 +67,23 @@ test('registration normalizes email and login accepts the normalized address', a
   assert.equal(login.status, 200);
   assert.equal(login.data.user.id, created.data.user.id);
   assert.ok(login.data.token);
+
+  db.prepare('INSERT INTO users (name, email, password_hash) VALUES (?, ?, ?)').run(
+    'Legacy Buyer', 'Legacy@Example.com', bcrypt.hashSync('legacy123', 10)
+  );
+  const legacyLogin = await request('/login', {
+    email: 'legacy@example.com',
+    password: 'legacy123',
+  });
+  assert.equal(legacyLogin.status, 200);
+  assert.equal(legacyLogin.data.user.email, 'Legacy@Example.com');
+
+  const legacyDuplicate = await request('/register', {
+    name: 'Duplicate Legacy',
+    email: 'legacy@example.com',
+    password: 'secret123',
+  });
+  assert.equal(legacyDuplicate.status, 409);
 });
 
 test('login rejects malformed credentials with a generic unauthorized response', async () => {
