@@ -87,7 +87,7 @@ export default function Checkout() {
       phone: f.phone.trim(),
       address: f.address.trim(),
       items: items
-        .map((item) => ({ product_id: item.id, qty: item.qty }))
+        .map((item) => ({ product_id: item.id, qty: item.qty, expected_unit_price: item.price }))
         .sort((a, b) => a.product_id - b.product_id),
     };
     const owner = user ? `user:${user.id}` : `guest:${guestId}`;
