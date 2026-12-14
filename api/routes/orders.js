@@ -76,6 +76,9 @@ const changeStatus = db.transaction((id, next, changedBy) => {
       'INSERT INTO stock_logs (product_id, change, reason, order_id, changed_by, stock_before, stock_after) VALUES (?, ?, ?, ?, ?, ?, ?)');
     db.prepare('SELECT product_id, qty FROM order_items WHERE order_id = ?').all(id)
       .forEach((item) => {
+        // Đơn cũ có thể tham chiếu sản phẩm đã bị xóa trước khi có quy tắc lưu lịch sử.
+        // Khi product_id đã NULL, không còn bản ghi kho hợp lệ để hoàn; vẫn cho phép hủy đơn.
+        if (item.product_id == null) return;
         const current = db.prepare('SELECT stock FROM products WHERE id = ?').get(item.product_id);
         if (!current) throw httpError(409, 'Không thể hoàn kho vì sản phẩm không còn tồn tại');
         const stockAfter = current.stock + item.qty;
