@@ -98,6 +98,7 @@ const changeStatus = db.transaction((id, next, changedBy) => {
   }
   db.prepare('UPDATE orders SET status = ? WHERE id = ?').run(next, id);
 });
+const changeStatusImmediate = changeStatus.immediate;
 
 router.post('/', orderLimiter, optionalAuth, (req, res, next) => {
   const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body)
@@ -209,7 +210,7 @@ router.patch('/:id/status', requireAdmin, (req, res, next) => {
     const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body)
       ? req.body
       : {};
-    changeStatus(req.params.id, body.status, req.user.id);
+    changeStatusImmediate(req.params.id, body.status, req.user.id);
     res.json(withItems(db.prepare('SELECT * FROM orders WHERE id = ?').get(req.params.id)));
   } catch (error) {
     next(error);
