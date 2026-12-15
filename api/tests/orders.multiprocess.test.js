@@ -62,6 +62,19 @@ function startWorker(dbPath) {
   });
 }
 
+ 
+async function patchOrderStatus(baseUrl, orderId, token) {
+  const response = await fetch(`${baseUrl}/orders/${orderId}/status`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ status: 'huy' }),
+  });
+  return { status: response.status, data: await response.json() };
+}
+
 async function postOrder(baseUrl, key, guestId, productId, qty = 1) {
   const response = await fetch(`${baseUrl}/orders`, {
     method: 'POST',
@@ -92,6 +105,11 @@ test('separate API processes serialize idempotent order creation and stock deduc
   const limitedStockProductId = Number(db.prepare(
     "INSERT INTO products (name, slug, price, stock, is_active) VALUES ('Limited stock', 'limited-stock-product', 100, 1, 1)"
   ).run().lastInsertRowid);
+  const adminId = Number(db.prepare(
+    "INSERT INTO users (name, email, password_hash, role) VALUES ('Multi-process Admin', 'multi-process-admin@test.invalid', 'unused', 'admin')"
+  ).run().lastInsertRowid);
+  const jwt = require('jsonwebtoken');
+  const adminToken = jwt.sign({ id: adminId, role: 'admin' }, 'multi-process-test-secret', { expiresIn: '7d' });
   db.close();
 
   const workers = [];
@@ -131,5 +149,29 @@ test('separate API processes serialize idempotent order creation and stock deduc
     assert.equal(check.prepare('SELECT COUNT(*) AS n FROM idempotency_keys').get().n, 2);
   } finally {
     check.close();
+  }
+
+  const created = await postOrder(first.baseUrl, 'multi-process-cancel-order-0001', guestId, sameKeyProductId, 2);
+  assert.equal(created.status, 201);
+  const beforeCancel = new Database(dbPath, { readonly: true });
+  try {
+    assert.equal(beforeCancel.prepare('SELECT stock FROM products WHERE id = ?').get(sameKeyProductId).stock, 7);
+  } finally {
+    beforeCancel.close();
+  }
+
+  const cancelResults = await Promise.all([
+    patchOrderStatus(first.baseUrl, created.data.id, adminToken),
+    patchOrderStatus(second.baseUrl, created.data.id, adminToken),
+  ]);
+  assert.deepEqual(cancelResults.map((result) => result.status).sort(), [200, 400]);
+
+  const afterCancel = new Database(dbPath, { readonly: true });
+  try {
+    assert.equal(afterCancel.prepare('SELECT status FROM orders WHERE id = ?').get(created.data.id).status, 'huy');
+    assert.equal(afterCancel.prepare('SELECT stock FROM products WHERE id = ?').get(sameKeyProductId).stock, 9);
+    assert.equal(afterCancel.prepare("SELECT COUNT(*) AS n FROM stock_logs WHERE reason = 'huy_don' AND order_id = ?").get(created.data.id).n, 1);
+  } finally {
+    afterCancel.close();
   }
 });
