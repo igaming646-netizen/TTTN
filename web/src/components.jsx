@@ -69,7 +69,8 @@ export const Img = ({ p, className }) =>
 export function ProductCard({ p }) {
   const { add } = useCart();
   const price = p.sale_price ?? p.price;
-  const off = p.sale_price ? Math.round((1 - p.sale_price / p.price) * 100) : 0;
+  const hasDiscount = p.sale_price != null && p.sale_price < p.price;
+  const off = hasDiscount && p.price > 0 ? Math.round((1 - p.sale_price / p.price) * 100) : 0;
   return (
     <div className="card">
       {off > 0 && <span className="badge">-{off}%</span>}
