@@ -30,7 +30,7 @@ export default function Product() {
         <h1>{p.name}</h1>
         <div className="price lg">
           <b>{money(price)}</b>
-          {p.sale_price && <s>{money(p.price)}</s>}
+          {p.sale_price != null && p.sale_price < p.price && <s>{money(p.price)}</s>}
           <small>/{p.unit}</small>
         </div>
         {(p.origin || p.producer) && (
