@@ -65,10 +65,18 @@ export function Providers({ children }) {
       cur.flatMap((i) => (i.id !== id ? [i] : qty < 1 ? [] : [{ ...i, qty: Math.min(qty, i.stock) }]))
     );
 
+  const total = items.reduce((sum, item) => sum + item.price * item.qty, 0);
+  const totalIsSafe = items.every((item) =>
+    Number.isSafeInteger(item.price) &&
+    Number.isSafeInteger(item.qty) &&
+    item.price >= 0 &&
+    item.qty > 0 &&
+    Number.isSafeInteger(item.price * item.qty)
+  ) && Number.isSafeInteger(total) && total >= 0;
+
   const cart = {
-    items, add, setQty, notice, dismissNotice,
+    items, add, setQty, notice, dismissNotice, total, totalIsSafe,
     clear: () => setItems([]),
-    total: items.reduce((s, i) => s + i.price * i.qty, 0),
     count: items.reduce((s, i) => s + i.qty, 0),
   };
   const auth = { user, logout, login: authenticate('/auth/login'), register: authenticate('/auth/register') };

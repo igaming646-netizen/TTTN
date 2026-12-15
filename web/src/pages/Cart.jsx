@@ -3,7 +3,7 @@ import { money } from '../api';
 import { useCart } from '../store';
 
 export default function Cart() {
-  const { items, setQty, total } = useCart();
+  const { items, setQty, total, totalIsSafe } = useCart();
   if (!items.length) return <p className="empty">Giỏ hàng trống. <Link to="/">Tiếp tục mua sắm</Link></p>;
   return (
     <>
@@ -23,14 +23,18 @@ export default function Cart() {
                     <button onClick={() => setQty(i.id, i.qty + 1)} disabled={i.qty >= i.stock}>+</button>
                   </div>
                 </td>
-                <td>{money(i.price * i.qty)}</td>
+                <td>{Number.isSafeInteger(i.price * i.qty) ? money(i.price * i.qty) : 'Vượt giới hạn'}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      <div className="summary"><span>Tạm tính</span><b>{money(total)}</b></div>
-      <Link to="/checkout" className="btn">Đặt hàng</Link>
+      <div className="summary"><span>Tạm tính</span><b>{totalIsSafe ? money(total) : 'Không hợp lệ'}</b></div>
+      {!totalIsSafe ? (
+        <p className="err">Tổng tiền giỏ hàng vượt giới hạn tính toán an toàn. Hãy giảm số lượng hoặc bỏ bớt sản phẩm trước khi đặt hàng.</p>
+      ) : (
+        <Link to="/checkout" className="btn">Đặt hàng</Link>
+      )}
     </>
   );
 }
