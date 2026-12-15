@@ -39,9 +39,13 @@ function startWorker(dbPath) {
         child,
         baseUrl: `http://127.0.0.1:${match[1]}/api`,
         stop: () => new Promise((done) => {
-          if (child.exitCode !== null) return done();
-          child.once('exit', done);
-          child.kill('SIGTERM');
+          if (child.exitCode !== null || child.signalCode !== null) return done();
+          const finish = () => done();
+          child.once('close', finish);
+          if (!child.kill()) {
+            child.removeListener('close', finish);
+            done();
+          }
         }),
       });
     });
