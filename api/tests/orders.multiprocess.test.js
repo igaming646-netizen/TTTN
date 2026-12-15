@@ -32,7 +32,7 @@ function startWorker(dbPath) {
     child.stderr.setEncoding('utf8');
     child.stdout.on('data', (chunk) => {
       stdout += chunk;
-      const match = stdout.match(/READY:(\\d+)/);
+      const match = stdout.match(/READY:(\d+)/);
       if (!match) return;
       clearTimeout(timeout);
       resolve({
