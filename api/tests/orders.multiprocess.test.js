@@ -138,8 +138,6 @@ test('separate API processes serialize idempotent order creation and stock deduc
   ]);
   assert.deepEqual(stockRaceResults.map((result) => result.status).sort(), [201, 409]);
 
-  await Promise.all(workers.map((worker) => worker.stop()));
-
   const check = new Database(dbPath, { readonly: true });
   try {
     assert.equal(check.prepare('SELECT COUNT(*) AS n FROM orders').get().n, 2);
@@ -165,6 +163,8 @@ test('separate API processes serialize idempotent order creation and stock deduc
     patchOrderStatus(second.baseUrl, created.data.id, adminToken),
   ]);
   assert.deepEqual(cancelResults.map((result) => result.status).sort(), [200, 400]);
+
+  await Promise.all(workers.map((worker) => worker.stop()));
 
   const afterCancel = new Database(dbPath, { readonly: true });
   try {
